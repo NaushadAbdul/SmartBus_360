@@ -73,7 +73,17 @@ CREATE TABLE IF NOT EXISTS public.bus_location_history (
 CREATE INDEX IF NOT EXISTS idx_bus_location_history_bus_time
   ON public.bus_location_history(bus_id, recorded_at DESC);
 
--- 5. RLS POLICIES
+-- 5. GRANTS & RLS POLICIES
+GRANT ALL ON TABLE public.buses TO service_role;
+GRANT ALL ON TABLE public.bus_stops TO service_role;
+GRANT ALL ON TABLE public.bus_live_locations TO service_role;
+GRANT ALL ON TABLE public.bus_location_history TO service_role;
+
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.buses TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.bus_stops TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.bus_live_locations TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.bus_location_history TO authenticated;
+
 ALTER TABLE public.buses ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bus_stops ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bus_live_locations ENABLE ROW LEVEL SECURITY;
