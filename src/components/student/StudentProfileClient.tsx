@@ -38,7 +38,7 @@ export function StudentProfileClient({
     year: student.year,
     semester: student.semester,
     section: student.section,
-    phone: student.phone,
+    phone: student.phone === "Not provided" ? "" : student.phone,
     date_of_birth: student.date_of_birth ?? "",
     admission_year: student.admission_year,
   });
@@ -78,7 +78,7 @@ export function StudentProfileClient({
       year: student.year,
       semester: student.semester,
       section: student.section,
-      phone: student.phone,
+      phone: student.phone === "Not provided" ? "" : student.phone,
       date_of_birth: student.date_of_birth ?? "",
       admission_year: student.admission_year,
     });
@@ -133,6 +133,16 @@ export function StudentProfileClient({
         <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800 flex items-center gap-2.5">
           <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {student.phone === "Not provided" && !editing && (
+        <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900 flex items-center gap-2.5">
+          <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
+          <span>
+            Auto-created from your <span className="font-mono">@amritasai.org.in</span> login.
+            Click <strong>Edit Profile</strong> to verify your Name, Branch, Year, Section &amp; add your Phone Number.
+          </span>
         </div>
       )}
 

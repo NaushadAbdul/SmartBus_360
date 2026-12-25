@@ -169,6 +169,16 @@ function LoginContent() {
         .maybeSingle();
 
       if (profileError || !profile) {
+        if (isInstitutionalStudentEmail(normalizedEmail)) {
+          const ensureRes = await fetch("/api/auth/ensure-student-profile", {
+            method: "POST",
+          });
+          if (ensureRes.ok) {
+            router.push("/student/dashboard");
+            router.refresh();
+            return;
+          }
+        }
         await supabase.auth.signOut();
         setError("Account profile not found. Contact your college administrator.");
         setLoading(false);
@@ -245,11 +255,12 @@ function LoginContent() {
               Sign in to your account
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              Students must sign in with a verified{" "}
+              Students sign in with their official{" "}
               <span className="font-mono font-semibold text-slate-700">
                 @amritasai.org.in
               </span>{" "}
-              account. Personal accounts are blocked.
+              Google account — your profile &amp; Code 128 barcode are created automatically.
+              Personal accounts are blocked.
             </p>
           </div>
 

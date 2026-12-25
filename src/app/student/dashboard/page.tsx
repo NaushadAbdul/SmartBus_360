@@ -34,9 +34,30 @@ export default async function StudentDashboardPage() {
   }
 
   const { student, activeBarcode, register } = ctx;
+  const needsProfileCompletion = student.phone === "Not provided";
 
   return (
     <div className="space-y-6">
+      {needsProfileCompletion && (
+        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-sm text-amber-900">
+            <p className="font-semibold">
+              Your profile &amp; attendance barcode were auto-created from your{" "}
+              <span className="font-mono">@amritasai.org.in</span> account.
+            </p>
+            <p className="text-xs text-amber-800 mt-0.5">
+              Please review your Name, Branch, Year, Section &amp; add your Phone Number.
+            </p>
+          </div>
+          <Link
+            href="/student/profile"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-amber-900 hover:bg-amber-950 text-white px-4 py-2 text-xs font-semibold shrink-0 self-start sm:self-auto"
+          >
+            Complete Profile <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+      )}
+
       {/* Identity & Personal Barcode Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-5">

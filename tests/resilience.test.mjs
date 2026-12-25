@@ -48,3 +48,26 @@ test("Students, Barcodes, and Attendance APIs support pagination", () => {
     assert.ok(content.includes(".range("), `${route} missing .range() pagination`);
   }
 });
+
+test("Auth callback and onboarding auto-provision @amritasai.org.in students", () => {
+  const onboardingSrc = fs.readFileSync(
+    path.resolve("src/lib/auth/student-onboarding.ts"),
+    "utf8"
+  );
+  const callbackSrc = fs.readFileSync(
+    path.resolve("src/app/auth/callback/route.ts"),
+    "utf8"
+  );
+  assert.ok(
+    onboardingSrc.includes("isInstitutionalStudentEmail"),
+    "Must enforce @amritasai.org.in check before provisioning"
+  );
+  assert.ok(
+    onboardingSrc.includes('from("barcodes").insert'),
+    "Must automatically generate a Code 128 barcode for new students"
+  );
+  assert.ok(
+    callbackSrc.includes("ensureStudentOnboarding"),
+    "Callback route must invoke shared auto-onboarding"
+  );
+});
