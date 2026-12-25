@@ -104,7 +104,7 @@ export function deriveStudentDefaultsFromEmail(
 export type StudentOnboardingResult =
   | {
       ok: true;
-      role: "ADMIN" | "STAFF" | "STUDENT";
+      role: "ADMIN" | "STAFF" | "STUDENT" | "DRIVER";
       created?: boolean;
     }
   | {
@@ -137,7 +137,11 @@ export async function ensureStudentOnboarding(
     if (!existingProfile.is_active) {
       return { ok: false, errorCode: "account-disabled" };
     }
-    if (existingProfile.role === "ADMIN" || existingProfile.role === "STAFF") {
+    if (
+      existingProfile.role === "ADMIN" ||
+      existingProfile.role === "STAFF" ||
+      existingProfile.role === "DRIVER"
+    ) {
       return { ok: true, role: existingProfile.role };
     }
   }

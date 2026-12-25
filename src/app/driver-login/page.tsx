@@ -1,0 +1,192 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import {
+  Bus,
+  Mail,
+  Lock,
+  AlertCircle,
+  Loader2,
+  ArrowRight,
+  ArrowLeft,
+  ShieldCheck,
+} from "lucide-react";
+
+export default function DriverLoginPage() {
+  const router = useRouter();
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDriverLogin(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { data, error: signInErr } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      });
+
+      if (signInErr || !data.user) {
+        setError(signInErr?.message || "Invalid driver email or password.");
+        setLoading(false);
+        return;
+      }
+
+      const { data: profile, error: profErr } = await supabase
+        .from("profiles")
+        .select("role, is_active, staff_permissions")
+        .eq("id", data.user.id)
+        .maybeSingle();
+
+      if (profErr || !profile || !profile.is_active) {
+        await supabase.auth.signOut();
+        setError("Driver account is inactive or not found. Contact transport admin.");
+        setLoading(false);
+        return;
+      }
+
+      if (profile.role === "DRIVER" || profile.role === "ADMIN") {
+        router.push("/driver/bus-tracker");
+        router.refresh();
+        return;
+      }
+
+      const canBroadcast = Boolean(
+        (profile.staff_permissions as { can_broadcast_bus?: boolean } | null)
+          ?.can_broadcast_bus
+      );
+      if (profile.role === "STAFF" && canBroadcast) {
+        router.push("/staff/bus-tracker");
+        router.refresh();
+        return;
+      }
+
+      await supabase.auth.signOut();
+      setError(
+        "This portal is only for College Bus Drivers. Students and other staff should sign in on the main portal."
+      );
+      setLoading(false);
+    } catch {
+      setError("Network error while signing in. Please try again.");
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b192c] via-[#13294b] to-[#0f2942] px-4 py-12">
+      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="bg-[#0b192c] px-7 py-6 text-white flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center">
+              <Bus className="w-6 h-6 text-teal-300" />
+            </div>
+            <div>
+              <h1 className="font-display font-bold text-lg tracking-tight">
+                Bus Driver Sign In
+              </h1>
+              <p className="text-xs text-slate-300">
+                Amrita Sai College Fleet (Bus 1 – 33)
+              </p>
+            </div>
+          </div>
+          <ShieldCheck className="w-5 h-5 text-teal-400" />
+        </div>
+
+        <div className="p-7 space-y-5">
+          <p className="text-sm text-slate-600">
+            Sign in with your Driver ID email &amp; password provided by the College
+            Transport Admin to start sharing live bus GPS.
+          </p>
+
+          {error && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-sm text-rose-700 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleDriverLogin} className="space-y-4">
+            <div>
+              <label
+                htmlFor="driver-email"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Driver Email
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="driver-email"
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="driver22@amritasai.org.in"
+                  className="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="driver-password"
+                className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5"
+              >
+                Password
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  id="driver-password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-3 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-colors shadow-sm cursor-pointer"
+            >
+              {loading ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  Opening Driver Portal...
+                </>
+              ) : (
+                <>
+                  Sign In as Driver
+                  <ArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-1 font-semibold text-teal-700 hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              Student / Admin Login
+            </Link>
+            <span className="text-slate-400">Bus GPS Portal</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

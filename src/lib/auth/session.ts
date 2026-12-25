@@ -118,6 +118,8 @@ export function getHomePathForRole(role: UserRole): string {
       return "/admin/dashboard";
     case "STAFF":
       return "/staff/dashboard";
+    case "DRIVER":
+      return "/driver/bus-tracker";
     case "STUDENT":
       return "/student/dashboard";
   }

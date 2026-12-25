@@ -82,6 +82,12 @@ export default async function HomePage() {
               >
                 Student Register &amp; ID Card
               </Link>
+              <Link
+                href="/driver-login"
+                className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-teal-400/30 text-teal-200 font-semibold px-6 py-3.5 text-sm transition-colors"
+              >
+                Bus Driver Sign In
+              </Link>
             </div>
           </div>
 

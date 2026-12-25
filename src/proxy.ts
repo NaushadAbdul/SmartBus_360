@@ -55,15 +55,22 @@ export async function proxy(request: NextRequest) {
   const isProtected =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/staff") ||
+    pathname.startsWith("/driver") ||
     pathname.startsWith("/student");
 
   if (!claims && isProtected) {
-    const loginUrl = new URL("/login", request.url);
+    const loginUrl = new URL(
+      pathname.startsWith("/driver") ? "/driver-login" : "/login",
+      request.url
+    );
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
   }
 
-  if (claims && (pathname === "/login" || pathname === "/")) {
+  if (
+    claims &&
+    (pathname === "/login" || pathname === "/driver-login" || pathname === "/")
+  ) {
     const metaRole = (claims.user_metadata as { role?: string } | undefined)?.role;
     const email = typeof claims.email === "string" ? claims.email.toLowerCase() : "";
 
@@ -72,6 +79,9 @@ export async function proxy(request: NextRequest) {
     }
     if (metaRole === "STAFF") {
       return NextResponse.redirect(new URL("/staff/dashboard", request.url));
+    }
+    if (metaRole === "DRIVER") {
+      return NextResponse.redirect(new URL("/driver/bus-tracker", request.url));
     }
     if (metaRole === "STUDENT") {
       if (!email.endsWith(STUDENT_ALLOWED_DOMAIN)) {

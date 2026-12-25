@@ -26,7 +26,7 @@ export async function GET() {
   const { data, error } = await admin
     .from("profiles")
     .select("*")
-    .in("role", ["STAFF", "ADMIN"])
+    .in("role", ["STAFF", "DRIVER", "ADMIN"])
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
@@ -46,6 +46,18 @@ export async function POST(request: Request) {
     );
   }
 
+  const targetRole = parsed.data.role ?? "STAFF";
+  const effectivePerms =
+    targetRole === "DRIVER"
+      ? {
+          can_scan: false,
+          can_view_attendance: false,
+          can_correct_attendance: false,
+          can_view_reports: false,
+          can_broadcast_bus: true,
+        }
+      : parsed.data.staff_permissions;
+
   const admin = createSupabaseAdminClient();
   const { data: created, error: authErr } = await admin.auth.admin.createUser({
     email: parsed.data.email,
@@ -53,13 +65,13 @@ export async function POST(request: Request) {
     email_confirm: true,
     user_metadata: {
       full_name: parsed.data.full_name,
-      role: "STAFF",
+      role: targetRole,
     },
   });
 
   if (authErr || !created.user) {
     return NextResponse.json(
-      { error: authErr?.message || "Failed to create staff login" },
+      { error: authErr?.message || "Failed to create account" },
       { status: 400 }
     );
   }
@@ -70,8 +82,8 @@ export async function POST(request: Request) {
       id: created.user.id,
       email: parsed.data.email,
       full_name: parsed.data.full_name,
-      role: "STAFF",
-      staff_permissions: parsed.data.staff_permissions,
+      role: targetRole,
+      staff_permissions: effectivePerms,
       is_active: true,
     })
     .select("*")
@@ -105,7 +117,7 @@ export async function PATCH(request: Request) {
         : {}),
     })
     .eq("id", parsed.data.id)
-    .eq("role", "STAFF")
+    .in("role", ["STAFF", "DRIVER"])
     .select("*")
     .single();
 

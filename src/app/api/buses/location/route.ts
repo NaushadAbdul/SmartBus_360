@@ -66,7 +66,7 @@ async function resolveOrProvisionBusByCode(
 
 export async function POST(request: Request) {
   return tracedApiHandler("api.buses.location.post", request, async () => {
-    const auth = await requireApiRole(["ADMIN", "STAFF"]);
+    const auth = await requireApiRole(["ADMIN", "STAFF", "DRIVER"]);
     if ("errorResponse" in auth) return auth.errorResponse;
 
     const rl = await checkRateLimitAsync(`bus-gps:${auth.profile.id}`, 180, 60_000);
@@ -98,6 +98,7 @@ export async function POST(request: Request) {
 
       const canBroadcast =
         auth.profile.role === "ADMIN" ||
+        auth.profile.role === "DRIVER" ||
         Boolean(auth.profile.staff_permissions?.can_broadcast_bus) ||
         busRow.driver_profile_id === auth.profile.id;
 
@@ -143,6 +144,7 @@ export async function POST(request: Request) {
 
     const canBroadcast =
       auth.profile.role === "ADMIN" ||
+      auth.profile.role === "DRIVER" ||
       Boolean(auth.profile.staff_permissions?.can_broadcast_bus) ||
       busRow.driver_profile_id === auth.profile.id;
 

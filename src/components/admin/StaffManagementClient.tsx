@@ -9,6 +9,7 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accountRole, setAccountRole] = useState<"STAFF" | "DRIVER">("STAFF");
   const [perms, setPerms] = useState<StaffPermissions>({
     can_scan: true,
     can_view_attendance: true,
@@ -34,18 +35,19 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
           full_name: fullName,
           email,
           password,
+          role: accountRole,
           staff_permissions: perms,
         }),
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Failed to create staff member");
+        setError(json.error || "Failed to create account");
       } else {
         setStaff((prev) => [json.staff, ...prev]);
         setFullName("");
         setEmail("");
         setPassword("");
-        setNotice(`Staff account created for ${json.staff.full_name}.`);
+        setNotice(`${accountRole === "DRIVER" ? "Bus Driver" : "Staff"} account created for ${json.staff.full_name}.`);
       }
     } finally {
       setSubmitting(false);
@@ -144,17 +146,39 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
           onSubmit={handleCreateStaff}
           className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4"
         >
-          <div className="flex items-center gap-2">
-            <UserPlus className="w-5 h-5 text-teal-700" />
-            <h2 className="font-display font-bold text-base text-slate-900">
-              Add Authorized Staff
-            </h2>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UserPlus className="w-5 h-5 text-teal-700" />
+              <h2 className="font-display font-bold text-base text-slate-900">
+                Add {accountRole === "DRIVER" ? "Bus Driver" : "Authorized Staff"}
+              </h2>
+            </div>
+            <div className="inline-flex rounded-lg bg-slate-100 p-0.5 text-xs font-semibold">
+              <button
+                type="button"
+                onClick={() => setAccountRole("STAFF")}
+                className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                  accountRole === "STAFF" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600"
+                }`}
+              >
+                Staff
+              </button>
+              <button
+                type="button"
+                onClick={() => setAccountRole("DRIVER")}
+                className={`px-2.5 py-1 rounded-md cursor-pointer ${
+                  accountRole === "DRIVER" ? "bg-[#13294b] text-white shadow-xs" : "text-slate-600"
+                }`}
+              >
+                Driver
+              </button>
+            </div>
           </div>
 
           <input
             type="text"
             required
-            placeholder="Full Name"
+            placeholder={accountRole === "DRIVER" ? "Driver Name (e.g. Ravi)" : "Full Name"}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -162,7 +186,7 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
           <input
             type="email"
             required
-            placeholder="staff@college.edu"
+            placeholder={accountRole === "DRIVER" ? "driver22@amritasai.org.in" : "staff@amritasai.org.in"}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
@@ -177,28 +201,36 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
             className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
           />
 
-          <div className="space-y-2 pt-2">
-            <p className="text-xs font-semibold uppercase text-slate-500">Permissions</p>
-            {(
-              [
-                ["can_scan", "Barcode Scanner Access"],
-                ["can_view_attendance", "View Attendance Records"],
-                ["can_correct_attendance", "Manual Attendance Correction"],
-                ["can_view_reports", "View Analytics Reports"],
-                ["can_broadcast_bus", "Broadcast Live Bus GPS"],
-              ] as [keyof StaffPermissions, string][]
-            ).map(([k, label]) => (
-              <label key={k} className="flex items-center gap-2.5 text-sm text-slate-700">
-                <input
-                  type="checkbox"
-                  checked={Boolean(perms[k])}
-                  onChange={(e) => setPerms({ ...perms, [k]: e.target.checked })}
-                  className="rounded border-slate-300 text-teal-600"
-                />
-                {label}
-              </label>
-            ))}
-          </div>
+          {accountRole === "DRIVER" ? (
+            <div className="rounded-xl bg-teal-50 border border-teal-200 px-3.5 py-2.5 text-xs text-teal-900">
+              Driver logins sign in at <strong>/driver-login</strong> and access{" "}
+              <strong>only Bus 1–33 GPS Broadcaster</strong> (no student attendance or
+              admin data).
+            </div>
+          ) : (
+            <div className="space-y-2 pt-2">
+              <p className="text-xs font-semibold uppercase text-slate-500">Permissions</p>
+              {(
+                [
+                  ["can_scan", "Barcode Scanner Access"],
+                  ["can_view_attendance", "View Attendance Records"],
+                  ["can_correct_attendance", "Manual Attendance Correction"],
+                  ["can_view_reports", "View Analytics Reports"],
+                  ["can_broadcast_bus", "Broadcast Live Bus GPS"],
+                ] as [keyof StaffPermissions, string][]
+              ).map(([k, label]) => (
+                <label key={k} className="flex items-center gap-2.5 text-sm text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(perms[k])}
+                    onChange={(e) => setPerms({ ...perms, [k]: e.target.checked })}
+                    className="rounded border-slate-300 text-teal-600"
+                  />
+                  {label}
+                </label>
+              ))}
+            </div>
+          )}
 
           <button
             type="submit"
@@ -230,29 +262,35 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
                   <p className="text-xs text-slate-500">{m.email}</p>
                 </div>
 
-                {m.role === "STAFF" && (
+                {(m.role === "STAFF" || m.role === "DRIVER") && (
                   <div className="flex flex-wrap items-center gap-1.5">
-                    {(
-                      [
-                        ["can_scan", "Scan"],
-                        ["can_view_attendance", "View"],
-                        ["can_correct_attendance", "Correct"],
-                        ["can_broadcast_bus", "Bus GPS"],
-                      ] as [keyof StaffPermissions, string][]
-                    ).map(([key, label]) => (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => void togglePermission(m, key)}
-                        className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
-                          m.staff_permissions?.[key]
-                            ? "bg-teal-100 text-teal-800"
-                            : "bg-slate-100 text-slate-500"
-                        }`}
-                      >
-                        {label}
-                      </button>
-                    ))}
+                    {m.role === "STAFF" ? (
+                      (
+                        [
+                          ["can_scan", "Scan"],
+                          ["can_view_attendance", "View"],
+                          ["can_correct_attendance", "Correct"],
+                          ["can_broadcast_bus", "Bus GPS"],
+                        ] as [keyof StaffPermissions, string][]
+                      ).map(([key, label]) => (
+                        <button
+                          key={key}
+                          type="button"
+                          onClick={() => void togglePermission(m, key)}
+                          className={`rounded-lg px-2.5 py-1 text-xs font-semibold cursor-pointer ${
+                            m.staff_permissions?.[key]
+                              ? "bg-teal-100 text-teal-800"
+                              : "bg-slate-100 text-slate-500"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))
+                    ) : (
+                      <span className="rounded-lg bg-teal-100 text-teal-800 px-2.5 py-1 text-xs font-semibold">
+                        Bus GPS Only
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => void toggleActive(m)}

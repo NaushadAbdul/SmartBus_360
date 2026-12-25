@@ -9,7 +9,7 @@ export default async function AdminStaffPage() {
   const { data } = await admin
     .from("profiles")
     .select("*")
-    .in("role", ["ADMIN", "STAFF"])
+    .in("role", ["ADMIN", "STAFF", "DRIVER"])
     .order("created_at", { ascending: false });
 
   return <StaffManagementClient initialStaff={(data ?? []) as Profile[]} />;

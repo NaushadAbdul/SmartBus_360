@@ -219,6 +219,8 @@ function LoginContent() {
         router.push("/admin/dashboard");
       } else if (profile.role === "STAFF") {
         router.push("/staff/dashboard");
+      } else if (profile.role === "DRIVER") {
+        router.push("/driver/bus-tracker");
       } else {
         router.push("/student/dashboard");
       }
@@ -406,9 +408,15 @@ function LoginContent() {
             </button>
           </form>
 
-          <p className="text-xs text-center text-slate-500">
-            Protected by Supabase Auth, Google OAuth &amp; Email Verification.
-          </p>
+          <div className="pt-2 border-t border-slate-100 flex flex-col items-center gap-2 text-xs text-slate-500">
+            <Link
+              href="/driver-login"
+              className="font-semibold text-teal-700 hover:text-teal-800 hover:underline"
+            >
+              College Bus Driver? Open Driver Sign In →
+            </Link>
+            <p>Protected by Supabase Auth, Google OAuth &amp; Email Verification.</p>
+          </div>
         </div>
       </div>
     </div>

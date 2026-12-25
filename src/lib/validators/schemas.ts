@@ -96,6 +96,7 @@ export const staffCreateSchema = z.object({
   full_name: z.string().trim().min(2).max(120),
   email: z.string().trim().email().toLowerCase(),
   password: z.string().min(6),
+  role: z.enum(["STAFF", "DRIVER"]).optional().default("STAFF"),
   staff_permissions: z.object({
     can_scan: z.boolean(),
     can_view_attendance: z.boolean(),

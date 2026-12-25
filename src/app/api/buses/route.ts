@@ -7,7 +7,7 @@ import { tracedApiHandler } from "@/lib/observability/telemetry";
 
 export async function GET(request: Request) {
   return tracedApiHandler("api.buses.get", request, async () => {
-    const auth = await requireApiRole(["ADMIN", "STAFF", "STUDENT"]);
+    const auth = await requireApiRole(["ADMIN", "STAFF", "STUDENT", "DRIVER"]);
     if ("errorResponse" in auth) return auth.errorResponse;
 
     const isAdmin = auth.profile.role === "ADMIN";

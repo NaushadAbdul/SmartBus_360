@@ -67,6 +67,9 @@ export async function GET(request: NextRequest) {
   if (outcome.role === "STAFF") {
     return NextResponse.redirect(`${origin}/staff/dashboard`);
   }
+  if (outcome.role === "DRIVER") {
+    return NextResponse.redirect(`${origin}/driver/bus-tracker`);
+  }
 
   return NextResponse.redirect(`${origin}/student/dashboard`);
 }

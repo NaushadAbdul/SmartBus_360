@@ -1,4 +1,4 @@
-export type UserRole = "ADMIN" | "STAFF" | "STUDENT";
+export type UserRole = "ADMIN" | "STAFF" | "STUDENT" | "DRIVER";
 
 export interface StaffPermissions {
   can_scan: boolean;
