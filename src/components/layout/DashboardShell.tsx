@@ -21,6 +21,7 @@ import {
   UserCircle,
   FileText,
   ShieldCheck,
+  Bus,
 } from "lucide-react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cn } from "@/lib/utils/cn";
@@ -42,7 +43,8 @@ export interface NavItem {
     | "reports"
     | "staff"
     | "settings"
-    | "profile";
+    | "profile"
+    | "bus";
 }
 
 const ICONS = {
@@ -58,6 +60,7 @@ const ICONS = {
   staff: UserCog,
   settings: Settings,
   profile: UserCircle,
+  bus: Bus,
 };
 
 interface DashboardShellProps {

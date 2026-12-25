@@ -12,6 +12,7 @@ const ADMIN_NAV: NavItem[] = [
   { label: "Attendance Register", href: "/admin/attendance/register", icon: "register" },
   { label: "Academic Calendar", href: "/admin/academic-calendar", icon: "calendar" },
   { label: "Reports & Analytics", href: "/admin/reports", icon: "reports" },
+  { label: "Bus Tracking", href: "/admin/buses", icon: "bus" },
   { label: "Staff Management", href: "/admin/staff", icon: "staff" },
   { label: "Settings", href: "/admin/settings", icon: "settings" },
 ];

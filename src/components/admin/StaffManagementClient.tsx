@@ -14,6 +14,7 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
     can_view_attendance: true,
     can_correct_attendance: false,
     can_view_reports: false,
+    can_broadcast_bus: false,
   });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -184,12 +185,13 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
                 ["can_view_attendance", "View Attendance Records"],
                 ["can_correct_attendance", "Manual Attendance Correction"],
                 ["can_view_reports", "View Analytics Reports"],
+                ["can_broadcast_bus", "Broadcast Live Bus GPS"],
               ] as [keyof StaffPermissions, string][]
             ).map(([k, label]) => (
               <label key={k} className="flex items-center gap-2.5 text-sm text-slate-700">
                 <input
                   type="checkbox"
-                  checked={perms[k]}
+                  checked={Boolean(perms[k])}
                   onChange={(e) => setPerms({ ...perms, [k]: e.target.checked })}
                   className="rounded border-slate-300 text-teal-600"
                 />
@@ -235,6 +237,7 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
                         ["can_scan", "Scan"],
                         ["can_view_attendance", "View"],
                         ["can_correct_attendance", "Correct"],
+                        ["can_broadcast_bus", "Bus GPS"],
                       ] as [keyof StaffPermissions, string][]
                     ).map(([key, label]) => (
                       <button

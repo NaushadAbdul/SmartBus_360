@@ -8,6 +8,7 @@ const STUDENT_NAV: NavItem[] = [
   { label: "My Barcode", href: "/student/my-barcode", icon: "barcodes" },
   { label: "My Attendance", href: "/student/attendance", icon: "attendance" },
   { label: "Attendance Register", href: "/student/attendance/register", icon: "register" },
+  { label: "Bus Tracker", href: "/student/bus-tracker", icon: "bus" },
   { label: "Reports", href: "/student/reports", icon: "reports" },
 ];
 

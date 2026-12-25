@@ -100,6 +100,7 @@ export const staffCreateSchema = z.object({
     can_view_attendance: z.boolean(),
     can_correct_attendance: z.boolean(),
     can_view_reports: z.boolean(),
+    can_broadcast_bus: z.boolean().optional().default(false),
   }),
 });
 
@@ -110,4 +111,44 @@ export const collegeSettingsSchema = z.object({
   logo_url: z.string().url().optional().nullable().or(z.literal("")),
   session_mode: z.enum(["SINGLE", "MULTI"]),
   weekly_holidays: z.array(z.number().int().min(0).max(6)),
+});
+
+export const busStopInputSchema = z.object({
+  stop_name: z.string().trim().min(2, "Stop name is required").max(120),
+  stop_order: z.coerce.number().int().min(1).max(100),
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  scheduled_time: z.string().trim().max(30).optional().nullable(),
+});
+
+export const busCreateSchema = z.object({
+  bus_number: z
+    .string()
+    .trim()
+    .min(2, "Bus number is required")
+    .max(32)
+    .toUpperCase(),
+  route_name: z.string().trim().min(3, "Route name is required").max(160),
+  vehicle_reg_no: z.string().trim().max(40).optional().nullable(),
+  driver_name: z.string().trim().max(120).optional().nullable(),
+  driver_phone: z.string().trim().max(25).optional().nullable(),
+  driver_profile_id: z.string().uuid().optional().nullable().or(z.literal("")),
+  trip_status: z.enum(["IDLE", "ON_ROUTE", "REACHED", "MAINTENANCE"]).default("IDLE"),
+  is_active: z.boolean().optional().default(true),
+  stops: z.array(busStopInputSchema).max(50).optional().default([]),
+});
+
+export const busUpdateSchema = busCreateSchema.partial().extend({
+  regenerate_device_key: z.boolean().optional(),
+});
+
+export const busLocationPingSchema = z.object({
+  bus_id: z.string().uuid("Valid bus ID is required"),
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  speed_kmh: z.coerce.number().min(0).max(200).optional().default(0),
+  heading: z.coerce.number().min(0).max(360).optional().nullable(),
+  accuracy_m: z.coerce.number().min(0).max(10000).optional().nullable(),
+  trip_status: z.enum(["IDLE", "ON_ROUTE", "REACHED", "MAINTENANCE"]).optional(),
+  source: z.enum(["DRIVER_GPS", "HARDWARE_GPS", "ADMIN_SIM"]).optional().default("DRIVER_GPS"),
 });

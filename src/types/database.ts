@@ -5,6 +5,7 @@ export interface StaffPermissions {
   can_view_attendance: boolean;
   can_correct_attendance: boolean;
   can_view_reports: boolean;
+  can_broadcast_bus?: boolean;
 }
 
 export interface Profile {
@@ -163,4 +164,49 @@ export interface CollegeSettings {
   session_mode: "SINGLE" | "MULTI";
   weekly_holidays: number[];
   updated_at: string;
+}
+
+export type BusTripStatus = "IDLE" | "ON_ROUTE" | "REACHED" | "MAINTENANCE";
+
+export interface BusStop {
+  id: string;
+  bus_id: string;
+  stop_name: string;
+  stop_order: number;
+  lat: number;
+  lng: number;
+  scheduled_time: string | null;
+  created_at: string;
+}
+
+export interface BusLiveLocation {
+  bus_id: string;
+  lat: number;
+  lng: number;
+  speed_kmh: number;
+  heading: number | null;
+  accuracy_m: number | null;
+  source: "DRIVER_GPS" | "HARDWARE_GPS" | "ADMIN_SIM";
+  updated_by: string | null;
+  updated_at: string;
+}
+
+export interface Bus {
+  id: string;
+  bus_number: string;
+  route_name: string;
+  vehicle_reg_no: string | null;
+  driver_name: string | null;
+  driver_phone: string | null;
+  driver_profile_id: string | null;
+  device_key?: string;
+  trip_status: BusTripStatus;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BusWithRelations extends Bus {
+  stops: BusStop[];
+  live_location: BusLiveLocation | null;
 }

@@ -13,6 +13,7 @@ const staffUpdateSchema = z.object({
       can_view_attendance: z.boolean(),
       can_correct_attendance: z.boolean(),
       can_view_reports: z.boolean(),
+      can_broadcast_bus: z.boolean().optional(),
     })
     .optional(),
 });

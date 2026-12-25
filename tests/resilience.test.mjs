@@ -71,3 +71,27 @@ test("Auth callback and onboarding auto-provision @amritasai.org.in students", (
     "Callback route must invoke shared auto-onboarding"
   );
 });
+
+test("Bus GPS tracking migration, APIs, and pages are wired with RLS and auth", () => {
+  const mig4 = fs.readFileSync(
+    path.resolve("supabase/migrations/004_bus_tracking.sql"),
+    "utf8"
+  );
+  for (const tbl of [
+    "buses",
+    "bus_stops",
+    "bus_live_locations",
+    "bus_location_history",
+  ]) {
+    assert.ok(mig4.includes(`CREATE TABLE IF NOT EXISTS public.${tbl}`));
+    assert.ok(mig4.includes(`ALTER TABLE public.${tbl} ENABLE ROW LEVEL SECURITY`));
+  }
+  const telemetrySrc = fs.readFileSync(
+    path.resolve("src/app/api/buses/telemetry/route.ts"),
+    "utf8"
+  );
+  assert.ok(telemetrySrc.includes("timingSafeEqual"));
+  assert.ok(fs.existsSync(path.resolve("src/app/student/bus-tracker/page.tsx")));
+  assert.ok(fs.existsSync(path.resolve("src/app/staff/bus-tracker/page.tsx")));
+  assert.ok(fs.existsSync(path.resolve("src/app/admin/buses/page.tsx")));
+});
