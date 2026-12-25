@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { requireRole } from "@/lib/auth/session";
 import { getActiveSessions } from "@/lib/data/catalog";
+import { getBusFleet } from "@/lib/data/buses";
 import { getISTDateString } from "@/lib/utils/ist-date";
 import { MobileBarcodeScanner } from "@/components/scanner/MobileBarcodeScanner";
 
@@ -12,12 +13,16 @@ export default async function StaffScanAttendancePage() {
     redirect("/unauthorized");
   }
 
-  const sessions = await getActiveSessions();
+  const [sessions, fleet] = await Promise.all([
+    getActiveSessions(),
+    getBusFleet({ includeInactive: false, includeDeviceKey: false }),
+  ]);
 
   return (
     <MobileBarcodeScanner
       sessions={sessions}
       todayIST={getISTDateString()}
+      buses={fleet.buses}
     />
   );
 }

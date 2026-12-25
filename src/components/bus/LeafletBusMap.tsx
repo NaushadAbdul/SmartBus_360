@@ -2,9 +2,13 @@
 
 import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
+import { COLLEGE_CAMPUS } from "@/lib/utils/geo";
 import type { BusWithRelations } from "@/types/database";
 
-const DEFAULT_CAMPUS_CENTER: [number, number] = [16.5882, 80.5256];
+const DEFAULT_CAMPUS_CENTER: [number, number] = [
+  COLLEGE_CAMPUS.lat,
+  COLLEGE_CAMPUS.lng,
+];
 
 interface LeafletBusMapProps {
   buses: BusWithRelations[];
@@ -15,6 +19,8 @@ interface LeafletBusMapProps {
   onSelectBus?: (busId: string) => void;
   onMapClick?: (lat: number, lng: number) => void;
 }
+
+const BUS_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6"/><path d="M15 6v6"/><path d="M2 12h19.6"/><path d="M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>`;
 
 export function LeafletBusMap({
   buses,
@@ -38,7 +44,6 @@ export function LeafletBusMap({
     onSelectBusRef.current = onSelectBus;
   }, [onMapClick, onSelectBus]);
 
-  // Initialize Leaflet map once on client
   useEffect(() => {
     let active = true;
     async function initMap() {
@@ -85,7 +90,6 @@ export function LeafletBusMap({
     };
   }, []);
 
-  // Re-render markers, polylines, stops & student pin whenever data changes
   useEffect(() => {
     const L = leafletRef.current;
     const map = mapRef.current;
@@ -93,7 +97,24 @@ export function LeafletBusMap({
     if (!L || !map || !group) return;
 
     group.clearLayers();
-    const boundsPoints: [number, number][] = [];
+    const boundsPoints: [number, number][] = [DEFAULT_CAMPUS_CENTER];
+
+    // College Destination Pin: Amrita Sai Institute of Science & Technology, Paritala
+    const campusIcon = L.divIcon({
+      className: "",
+      html: `<div style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;background:#0b192c;color:#fff;border:2px solid #2dd4bf;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.35);transform:translate(-50%,-50%);">
+        <span>COLLEGE (PARITALA)</span>
+      </div>`,
+      iconSize: [0, 0],
+    });
+    L.marker(DEFAULT_CAMPUS_CENTER, { icon: campusIcon, zIndexOffset: 200 })
+      .bindPopup(
+        `<div style="font-family:sans-serif;font-size:12px;">
+          <strong>${COLLEGE_CAMPUS.name}</strong><br/>
+          ${COLLEGE_CAMPUS.place}
+        </div>`
+      )
+      .addTo(group);
 
     const visibleBuses =
       focusSelected && selectedBusId
@@ -105,12 +126,39 @@ export function LeafletBusMap({
         (a, b) => a.stop_order - b.stop_order
       );
 
+      // Draw driver exact start marker & live path if trip started from driver's phone
+      if (bus.start_lat && bus.start_lng) {
+        boundsPoints.push([bus.start_lat, bus.start_lng]);
+        const startIcon = L.divIcon({
+          className: "",
+          html: `<div style="padding:2px 7px;border-radius:9999px;background:#0f766e;color:#fff;border:2px solid #fff;font-size:10px;font-weight:700;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);transform:translate(-50%,-50%);">START</div>`,
+          iconSize: [0, 0],
+        });
+        L.marker([bus.start_lat, bus.start_lng], { icon: startIcon })
+          .bindPopup(`<strong>${bus.bus_number} Trip Start Point</strong>`)
+          .addTo(group);
+
+        if (bus.live_location) {
+          L.polyline(
+            [
+              [bus.start_lat, bus.start_lng],
+              [bus.live_location.lat, bus.live_location.lng],
+            ],
+            {
+              color: "#0d9488",
+              weight: 3.5,
+              opacity: 0.75,
+            }
+          ).addTo(group);
+        }
+      }
+
       if (sortedStops.length > 1) {
         const lineCoords = sortedStops.map((s) => [s.lat, s.lng] as [number, number]);
         L.polyline(lineCoords, {
           color: bus.id === selectedBusId ? "#0f766e" : "#64748b",
           weight: bus.id === selectedBusId ? 4 : 2.5,
-          opacity: 0.78,
+          opacity: 0.72,
           dashArray: bus.trip_status === "ON_ROUTE" ? undefined : "6 6",
         }).addTo(group);
       }
@@ -138,25 +186,29 @@ export function LeafletBusMap({
         const loc = bus.live_location;
         boundsPoints.push([loc.lat, loc.lng]);
         const isLive = bus.trip_status === "ON_ROUTE";
-        const badgeBg = isLive ? "#0d9488" : "#334155";
-        const pulseDot = isLive
-          ? `<span style="width:8px;height:8px;border-radius:9999px;background:#bef264;display:inline-block;margin-right:4px;"></span>`
-          : "";
+        const capacity = bus.capacity ?? 50;
+        const boarded = bus.boarded_count ?? 0;
+        const isFull = boarded >= capacity;
+        const badgeBg = !isLive ? "#334155" : isFull ? "#dc2626" : "#0d9488";
 
         const busIcon = L.divIcon({
           className: "",
-          html: `<div style="display:inline-flex;align-items:center;padding:5px 10px;border-radius:9999px;background:${badgeBg};color:#fff;border:2px solid #fff;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 4px 14px rgba(0,0,0,0.35);transform:translate(-50%,-50%);">
-            ${pulseDot}${bus.bus_number}
+          html: `<div style="display:inline-flex;align-items:center;gap:6px;padding:6px 11px;border-radius:9999px;background:${badgeBg};color:#fff;border:2.5px solid #fff;font-size:12px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,0.42);transform:translate(-50%,-50%);">
+            <span style="display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.2);border-radius:9999px;padding:3px;">${BUS_SVG}</span>
+            <span>${bus.bus_number}</span>
+            <span style="background:rgba(0,0,0,0.28);padding:1px 6px;border-radius:9999px;font-size:10px;">${boarded}/${capacity}</span>
           </div>`,
           iconSize: [0, 0],
         });
 
-        const marker = L.marker([loc.lat, loc.lng], { icon: busIcon, zIndexOffset: 500 })
+        const marker = L.marker([loc.lat, loc.lng], { icon: busIcon, zIndexOffset: 600 })
           .bindPopup(
-            `<div style="font-family:sans-serif;font-size:12px;min-width:170px;">
+            `<div style="font-family:sans-serif;font-size:12px;min-width:185px;">
               <strong style="font-size:13px;">${bus.bus_number} — ${bus.route_name}</strong><br/>
+              Students Onboard: <strong>${boarded} / ${capacity}</strong><br/>
               Status: <strong>${bus.trip_status.replace("_", " ")}</strong><br/>
               Speed: <strong>${Math.round(loc.speed_kmh)} km/h</strong><br/>
+              ${bus.driver_phone ? `Driver: ${bus.driver_phone}<br/>` : ""}
               Updated: ${new Date(loc.updated_at).toLocaleTimeString()}
             </div>`
           )
@@ -177,7 +229,7 @@ export function LeafletBusMap({
       });
       L.marker([studentLocation.lat, studentLocation.lng], {
         icon: studentIcon,
-        zIndexOffset: 400,
+        zIndexOffset: 500,
       })
         .bindPopup("<strong>Your Current Location</strong>")
         .addTo(group);
@@ -185,15 +237,14 @@ export function LeafletBusMap({
 
     if (boundsPoints.length > 0 && !hasFittedRef.current) {
       if (boundsPoints.length === 1) {
-        map.setView(boundsPoints[0], 14);
+        map.setView(boundsPoints[0], 13);
       } else {
-        map.fitBounds(L.latLngBounds(boundsPoints), { padding: [40, 40], maxZoom: 15 });
+        map.fitBounds(L.latLngBounds(boundsPoints), { padding: [42, 42], maxZoom: 15 });
       }
       hasFittedRef.current = true;
     }
   }, [buses, focusSelected, selectedBusId, studentLocation]);
 
-  // Re-fit bounds smoothly when switching selected bus
   useEffect(() => {
     hasFittedRef.current = false;
   }, [selectedBusId, focusSelected]);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
+import { CAMPUS_BUS_CORRIDORS, COLLEGE_CAMPUS } from "@/lib/utils/geo";
 import {
   Bus,
   Plus,
@@ -14,6 +15,7 @@ import {
   CheckCircle2,
   Loader2,
   Radio,
+  Users,
 } from "lucide-react";
 import type { BusLiveLocation, BusWithRelations, Profile } from "@/types/database";
 
@@ -25,12 +27,6 @@ interface StopDraft {
 }
 
 const SAMPLE_STOPS: StopDraft[] = [
-  {
-    stop_name: "Benz Circle, Vijayawada",
-    lat: "16.497100",
-    lng: "80.656200",
-    scheduled_time: "07:45 AM",
-  },
   {
     stop_name: "Gollapudi Bypass",
     lat: "16.544600",
@@ -44,9 +40,9 @@ const SAMPLE_STOPS: StopDraft[] = [
     scheduled_time: "08:25 AM",
   },
   {
-    stop_name: "Amrita Sai Campus Gate",
-    lat: "16.612400",
-    lng: "80.491800",
+    stop_name: "Amrita Sai Campus, Paritala",
+    lat: String(COLLEGE_CAMPUS.lat),
+    lng: String(COLLEGE_CAMPUS.lng),
     scheduled_time: "08:40 AM",
   },
 ];
@@ -62,9 +58,9 @@ export function AdminBusManagementClient({
 }) {
   const [buses, setBuses] = useState<BusWithRelations[]>(initialBuses);
   const [selectedBusId, setSelectedBusId] = useState<string>(initialBuses[0]?.id ?? "");
-  const [busNumber, setBusNumber] = useState("");
-  const [routeName, setRouteName] = useState("");
-  const [vehicleRegNo, setVehicleRegNo] = useState("");
+  const [busCodeNum, setBusCodeNum] = useState("1");
+  const [routeName, setRouteName] = useState<string>(CAMPUS_BUS_CORRIDORS[0]);
+  const [capacity, setCapacity] = useState("50");
   const [driverName, setDriverName] = useState("");
   const [driverPhone, setDriverPhone] = useState("");
   const [driverProfileId, setDriverProfileId] = useState("");
@@ -87,7 +83,6 @@ export function AdminBusManagementClient({
   }, []);
 
   function handleMapClick(lat: number, lng: number) {
-    // Fill the first empty stop lat/lng, or append a new stop draft cleanly
     setStops((prev) => {
       const emptyIdx = prev.findIndex((s) => !s.lat.trim() || !s.lng.trim());
       if (emptyIdx >= 0) {
@@ -115,6 +110,12 @@ export function AdminBusManagementClient({
     setSubmitting(true);
 
     try {
+      const numVal = Number(busCodeNum);
+      const busNumLabel =
+        Number.isInteger(numVal) && numVal >= 1 && numVal <= 99
+          ? `BUS-${String(numVal).padStart(2, "0")}`
+          : busCodeNum.trim().toUpperCase();
+
       const validStops = stops
         .filter((s) => s.stop_name.trim() && s.lat.trim() && s.lng.trim())
         .map((s, idx) => ({
@@ -129,9 +130,10 @@ export function AdminBusManagementClient({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          bus_number: busNumber.trim().toUpperCase(),
+          bus_number: busNumLabel,
+          bus_code: Number.isInteger(numVal) && numVal >= 1 && numVal <= 99 ? numVal : null,
           route_name: routeName.trim(),
-          vehicle_reg_no: vehicleRegNo.trim() || null,
+          capacity: Number(capacity) || 50,
           driver_name: driverName.trim() || null,
           driver_phone: driverPhone.trim() || null,
           driver_profile_id: driverProfileId || null,
@@ -147,16 +149,17 @@ export function AdminBusManagementClient({
         return;
       }
 
-      setBuses((prev) => [...prev, json.bus!]);
-      setSelectedBusId(json.bus.id);
-      setBusNumber("");
-      setRouteName("");
-      setVehicleRegNo("");
+      const created: BusWithRelations = {
+        ...json.bus,
+        boarded_count: json.bus.boarded_count ?? 0,
+      };
+      setBuses((prev) => [...prev, created]);
+      setSelectedBusId(created.id);
       setDriverName("");
       setDriverPhone("");
       setDriverProfileId("");
       setStops([{ stop_name: "", lat: "", lng: "", scheduled_time: "" }]);
-      setNotice(`Bus ${json.bus.bus_number} created with live GPS tracking & hardware key.`);
+      setNotice(`Bus ${created.bus_number} registered cleanly.`);
     } catch {
       setError("Network error while creating bus.");
     } finally {
@@ -197,9 +200,8 @@ export function AdminBusManagementClient({
         ? bus.stops.map((s) => ({ lat: s.lat, lng: s.lng }))
         : [
             { lat: 16.5446, lng: 80.5881 },
-            { lat: 16.567, lng: 80.556 },
             { lat: 16.5892, lng: 80.5256 },
-            { lat: 16.6124, lng: 80.4918 },
+            { lat: COLLEGE_CAMPUS.lat, lng: COLLEGE_CAMPUS.lng },
           ];
 
     let step = 0;
@@ -222,6 +224,7 @@ export function AdminBusManagementClient({
           lat,
           lng,
           speed_kmh: 42,
+          is_trip_start: step === 1,
           trip_status: "ON_ROUTE",
           source: "ADMIN_SIM",
         }),
@@ -233,7 +236,13 @@ export function AdminBusManagementClient({
           setBuses((prev) =>
             prev.map((b) =>
               b.id === bus.id
-                ? { ...b, trip_status: "ON_ROUTE", live_location: liveLoc }
+                ? {
+                    ...b,
+                    trip_status: "ON_ROUTE",
+                    start_lat: step === 1 ? lat : b.start_lat,
+                    start_lng: step === 1 ? lng : b.start_lng,
+                    live_location: liveLoc,
+                  }
                 : b
             )
           );
@@ -266,8 +275,11 @@ export function AdminBusManagementClient({
           <code className="font-mono bg-amber-100 px-1.5 py-0.5 rounded">
             supabase/migrations/004_bus_tracking.sql
           </code>{" "}
-          in your Supabase SQL Editor, then refresh this page to create buses, stops, and
-          track live GPS telemetry.
+          and{" "}
+          <code className="font-mono bg-amber-100 px-1.5 py-0.5 rounded">
+            supabase/migrations/005_bus_boarding_and_presets.sql
+          </code>{" "}
+          in Supabase SQL Editor, then refresh this page.
         </p>
       </div>
     );
@@ -277,11 +289,11 @@ export function AdminBusManagementClient({
     <div className="space-y-6">
       <div>
         <h1 className="font-display font-bold text-2xl text-slate-900">
-          College Bus Fleet &amp; GPS Control
+          College Bus Fleet (1 – 33) &amp; Live Occupancy
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Configure campus buses, drop route stops directly by clicking the map, and
-          monitor live student-visible bus telemetry.
+          {COLLEGE_CAMPUS.name}, {COLLEGE_CAMPUS.place} • Student onboard counts update
+          automatically as bus incharges scan barcodes.
         </p>
       </div>
 
@@ -301,9 +313,9 @@ export function AdminBusManagementClient({
 
       {/* Live Fleet Map */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between flex-wrap gap-2">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Live Campus Fleet Map (Click anywhere on map to fill next Stop Lat/Lng)
+            Live Campus Fleet Map (Click map to optionally add stop coordinates)
           </p>
           {simulatingBusId && (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 text-teal-800 px-3 py-1 text-xs font-bold">
@@ -323,7 +335,7 @@ export function AdminBusManagementClient({
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Add Bus & Route Builder */}
+        {/* Add Bus Form (No Number Plate Required) */}
         <form
           onSubmit={handleCreateBus}
           className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4"
@@ -331,68 +343,87 @@ export function AdminBusManagementClient({
           <div className="flex items-center justify-between">
             <h2 className="font-display font-bold text-base text-slate-900 flex items-center gap-2">
               <Plus className="w-4 h-4 text-teal-700" />
-              Register College Bus
+              Add / Configure Bus
             </h2>
             <button
               type="button"
-              onClick={() => {
-                if (!busNumber) setBusNumber("BUS-01");
-                if (!routeName) setRouteName("Vijayawada Benz Circle → Amrita Sai Campus");
-                setStops(SAMPLE_STOPS);
-              }}
+              onClick={() => setStops(SAMPLE_STOPS)}
               className="text-xs font-semibold text-teal-700 hover:underline cursor-pointer"
             >
-              Load Sample Route
+              Load Sample Stops
             </button>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <input
-              type="text"
-              required
-              placeholder="Bus Number (e.g. BUS-01)"
-              value={busNumber}
-              onChange={(e) => setBusNumber(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase"
-            />
-            <input
-              type="text"
-              placeholder="Vehicle Reg (e.g. AP16TU1234)"
-              value={vehicleRegNo}
-              onChange={(e) => setVehicleRegNo(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono uppercase"
-            />
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                Bus Number (1–33)
+              </label>
+              <input
+                type="number"
+                min={1}
+                max={99}
+                required
+                value={busCodeNum}
+                onChange={(e) => setBusCodeNum(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono font-bold"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+                Seat Capacity
+              </label>
+              <input
+                type="number"
+                min={10}
+                max={120}
+                required
+                value={capacity}
+                onChange={(e) => setCapacity(e.target.value)}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono"
+              />
+            </div>
           </div>
 
-          <input
-            type="text"
-            required
-            placeholder="Route Name (e.g. Benz Circle → Campus)"
-            value={routeName}
-            onChange={(e) => setRouteName(e.target.value)}
-            className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
-          />
+          <div>
+            <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+              Route Corridor
+            </label>
+            <input
+              type="text"
+              list="corridor-options"
+              required
+              value={routeName}
+              onChange={(e) => setRouteName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+            />
+            <datalist id="corridor-options">
+              {CAMPUS_BUS_CORRIDORS.map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <input
               type="text"
-              placeholder="Driver Name"
+              placeholder="Driver Name (Optional)"
               value={driverName}
               onChange={(e) => setDriverName(e.target.value)}
               className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
             />
             <input
-              type="text"
-              placeholder="Driver Phone"
+              type="tel"
+              placeholder="Driver Phone Number"
               value={driverPhone}
               onChange={(e) => setDriverPhone(e.target.value)}
-              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+              className="rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-mono"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold uppercase text-slate-500 mb-1">
-              Assign Staff Account (Optional — lets them broadcast GPS)
+            <label className="block text-[11px] font-semibold uppercase text-slate-500 mb-1">
+              Assign Driver / Staff Account (Optional)
             </label>
             <select
               value={driverProfileId}
@@ -411,7 +442,7 @@ export function AdminBusManagementClient({
           <div className="space-y-2 pt-2 border-t border-slate-100">
             <div className="flex items-center justify-between">
               <p className="text-xs font-semibold uppercase text-slate-500">
-                Route Stops ({stops.length})
+                Optional Fixed Stops ({stops.length})
               </p>
               <button
                 type="button"
@@ -427,7 +458,7 @@ export function AdminBusManagementClient({
               </button>
             </div>
 
-            <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+            <div className="space-y-2 max-h-[200px] overflow-y-auto pr-1">
               {stops.map((stop, idx) => (
                 <div
                   key={idx}
@@ -450,7 +481,7 @@ export function AdminBusManagementClient({
                     />
                     <input
                       type="text"
-                      placeholder="Time (08:00 AM)"
+                      placeholder="08:00 AM"
                       value={stop.scheduled_time}
                       onChange={(e) =>
                         setStops((prev) =>
@@ -461,7 +492,7 @@ export function AdminBusManagementClient({
                           )
                         )
                       }
-                      className="w-28 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
+                      className="w-24 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs"
                     />
                   </div>
                   <div className="flex items-center gap-2">
@@ -507,36 +538,40 @@ export function AdminBusManagementClient({
             ) : (
               <Bus className="w-4 h-4" />
             )}
-            Create Bus &amp; Route
+            Save Bus Route
           </button>
         </form>
 
         {/* Fleet List */}
         <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
+          <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between flex-wrap gap-2">
             <h2 className="font-display font-bold text-base text-slate-900 flex items-center gap-2">
               <Bus className="w-4 h-4 text-teal-700" />
               Active Fleet ({buses.length})
             </h2>
             <span className="text-xs text-slate-500 font-mono">
-              Webhook: /api/buses/telemetry
+              Background GPS Webhook: /api/buses/telemetry
             </span>
           </div>
 
           {buses.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">
-              No buses registered yet. Add your first college bus on the left.
+              No buses registered yet. Run migration 005 to pre-load Buses 1–33 or add one
+              on the left.
             </div>
           ) : (
-            <div className="divide-y divide-slate-100">
+            <div className="divide-y divide-slate-100 max-h-[640px] overflow-y-auto">
               {buses.map((bus) => {
                 const isSimulating = simulatingBusId === bus.id;
+                const cap = bus.capacity ?? 50;
+                const boarded = bus.boarded_count ?? 0;
                 return (
-                  <div key={bus.id} className="p-5 space-y-3">
+                  <div key={bus.id} className="p-4 sm:p-5 space-y-2.5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="rounded-lg bg-[#13294b] text-white font-mono font-bold text-xs px-2.5 py-1">
+                          <span className="inline-flex items-center gap-1 rounded-lg bg-[#13294b] text-white font-mono font-bold text-xs px-2.5 py-1">
+                            <Bus className="w-3.5 h-3.5 text-teal-300" />
                             {bus.bus_number}
                           </span>
                           <span className="font-semibold text-slate-900 text-sm">
@@ -551,13 +586,19 @@ export function AdminBusManagementClient({
                           >
                             {bus.trip_status}
                           </span>
+                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 border border-teal-200 px-2.5 py-0.5 text-[11px] font-bold text-teal-900">
+                            <Users className="w-3 h-3 text-teal-700" />
+                            {boarded}/{cap} onboard
+                          </span>
                         </div>
                         <p className="text-xs text-slate-500 mt-1 flex flex-wrap gap-3">
                           <span>
                             <MapPin className="w-3 h-3 inline mr-1 text-teal-700" />
                             {bus.stops.length} stops
                           </span>
-                          {bus.driver_name && <span>Driver: {bus.driver_name}</span>}
+                          {bus.driver_phone && (
+                            <span className="font-mono">Ph: {bus.driver_phone}</span>
+                          )}
                           {bus.live_location && (
                             <span className="font-mono text-teal-700">
                               Live: {bus.live_location.lat.toFixed(4)},{" "}
@@ -593,7 +634,7 @@ export function AdminBusManagementClient({
                             className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
                           >
                             <Copy className="w-3 h-3 text-teal-700" />
-                            {copiedKeyId === bus.id ? "Key Copied" : "Copy GPS Key"}
+                            {copiedKeyId === bus.id ? "Copied" : "GPS Key"}
                           </button>
                         )}
 

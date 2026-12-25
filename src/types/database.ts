@@ -194,11 +194,15 @@ export interface BusLiveLocation {
 export interface Bus {
   id: string;
   bus_number: string;
+  bus_code?: number | null;
   route_name: string;
   vehicle_reg_no: string | null;
   driver_name: string | null;
   driver_phone: string | null;
   driver_profile_id: string | null;
+  capacity?: number;
+  start_lat?: number | null;
+  start_lng?: number | null;
   device_key?: string;
   trip_status: BusTripStatus;
   is_active: boolean;
@@ -209,4 +213,5 @@ export interface Bus {
 export interface BusWithRelations extends Bus {
   stops: BusStop[];
   live_location: BusLiveLocation | null;
+  boarded_count: number;
 }

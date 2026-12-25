@@ -152,6 +152,13 @@ export async function POST(request: Request) {
             .single();
 
           if (updated) {
+            if (parsed.data.bus_id) {
+              await admin
+                .from("attendance")
+                .update({ bus_id: parsed.data.bus_id })
+                .eq("id", updated.id)
+                .then(() => null, () => null);
+            }
             enqueueBackgroundJob("audit-and-cache-on-upgrade", async () => {
               await admin.from("attendance_audit_logs").insert({
                 attendance_id: updated.id,
@@ -184,6 +191,15 @@ export async function POST(request: Request) {
               },
             };
           }
+        }
+
+        // Link approved barcode boarding to selected college bus when provided
+        if (parsed.data.bus_id && resultObj?.attendance?.id && resultObj?.code === "SUCCESS") {
+          await admin
+            .from("attendance")
+            .update({ bus_id: parsed.data.bus_id })
+            .eq("id", resultObj.attendance.id)
+            .then(() => null, () => null);
         }
 
         if (resultObj?.ok) {

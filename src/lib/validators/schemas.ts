@@ -60,6 +60,7 @@ export const scanAttendanceSchema = z.object({
   session_id: z.string().uuid("Valid attendance session is required"),
   scan_source: z.enum(["CAMERA", "MANUAL_BARCODE", "MANUAL_STUDENT_ID"]).default("CAMERA"),
   lookup_by_student_id: z.boolean().optional().default(false),
+  bus_id: z.string().uuid().optional().nullable().or(z.literal("")),
 });
 
 export const manualAttendanceSchema = z.object({
@@ -128,11 +129,13 @@ export const busCreateSchema = z.object({
     .min(2, "Bus number is required")
     .max(32)
     .toUpperCase(),
+  bus_code: z.coerce.number().int().min(1).max(99).optional().nullable(),
   route_name: z.string().trim().min(3, "Route name is required").max(160),
   vehicle_reg_no: z.string().trim().max(40).optional().nullable(),
   driver_name: z.string().trim().max(120).optional().nullable(),
   driver_phone: z.string().trim().max(25).optional().nullable(),
   driver_profile_id: z.string().uuid().optional().nullable().or(z.literal("")),
+  capacity: z.coerce.number().int().min(1).max(120).optional().default(50),
   trip_status: z.enum(["IDLE", "ON_ROUTE", "REACHED", "MAINTENANCE"]).default("IDLE"),
   is_active: z.boolean().optional().default(true),
   stops: z.array(busStopInputSchema).max(50).optional().default([]),
@@ -143,7 +146,11 @@ export const busUpdateSchema = busCreateSchema.partial().extend({
 });
 
 export const busLocationPingSchema = z.object({
-  bus_id: z.string().uuid("Valid bus ID is required"),
+  bus_id: z.string().uuid("Valid bus ID is required").optional(),
+  bus_code: z.coerce.number().int().min(1).max(33).optional(),
+  driver_phone: z.string().trim().max(25).optional().nullable(),
+  route_name: z.string().trim().max(160).optional().nullable(),
+  is_trip_start: z.boolean().optional().default(false),
   lat: z.coerce.number().min(-90).max(90),
   lng: z.coerce.number().min(-180).max(180),
   speed_kmh: z.coerce.number().min(0).max(200).optional().default(0),

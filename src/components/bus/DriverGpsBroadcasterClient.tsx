@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
+import { CAMPUS_BUS_CORRIDORS } from "@/lib/utils/geo";
 import {
   Bus,
   Radio,
@@ -12,12 +13,16 @@ import {
   CheckCircle2,
   Loader2,
   Navigation,
+  Phone,
+  Users,
 } from "lucide-react";
 import type { BusLiveLocation, BusWithRelations } from "@/types/database";
 
 interface WakeLockSentinelLike {
   release: () => Promise<void>;
 }
+
+const BUS_NUMBERS = Array.from({ length: 33 }, (_, i) => i + 1);
 
 export function DriverGpsBroadcasterClient({
   initialSchemaReady,
@@ -29,10 +34,27 @@ export function DriverGpsBroadcasterClient({
   currentUserId: string;
 }) {
   const [buses, setBuses] = useState<BusWithRelations[]>(initialBuses);
-  const assignedBus =
-    buses.find((b) => b.driver_profile_id === currentUserId) ?? buses[0] ?? null;
-  const [selectedBusId, setSelectedBusId] = useState<string>(assignedBus?.id ?? "");
+
+  const defaultBusCode = useMemo(() => {
+    const assigned = initialBuses.find((b) => b.driver_profile_id === currentUserId);
+    if (assigned?.bus_code) return assigned.bus_code;
+    const numMatch = assigned?.bus_number.match(/\d+/);
+    if (numMatch) return Math.min(33, Math.max(1, Number(numMatch[0])));
+    return 1;
+  }, [currentUserId, initialBuses]);
+
+  const [selectedBusCode, setSelectedBusCode] = useState<number>(defaultBusCode);
+  const [driverPhone, setDriverPhone] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      return window.localStorage.getItem("campusscan_driver_phone") || "";
+    }
+    return "";
+  });
+  const [routeName, setRouteName] = useState<string>(
+    CAMPUS_BUS_CORRIDORS[(defaultBusCode - 1) % CAMPUS_BUS_CORRIDORS.length]
+  );
   const [broadcasting, setBroadcasting] = useState(false);
+  const [startingGps, setStartingGps] = useState(false);
   const [pingsSent, setPingsSent] = useState(0);
   const [lastCoords, setLastCoords] = useState<{
     lat: number;
@@ -47,11 +69,51 @@ export function DriverGpsBroadcasterClient({
   const watchIdRef = useRef<number | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const lastPingAtRef = useRef(0);
-  const selectedBusIdRef = useRef(selectedBusId);
+  const firstPingSentRef = useRef(false);
+  const selectedBusCodeRef = useRef(selectedBusCode);
+  const driverPhoneRef = useRef(driverPhone);
+  const routeNameRef = useRef(routeName);
 
   useEffect(() => {
-    selectedBusIdRef.current = selectedBusId;
-  }, [selectedBusId]);
+    selectedBusCodeRef.current = selectedBusCode;
+  }, [selectedBusCode]);
+
+  function handleSelectBusCode(num: number) {
+    setSelectedBusCode(num);
+    const match = buses.find(
+      (b) =>
+        b.bus_code === num ||
+        b.bus_number === `BUS-${String(num).padStart(2, "0")}`
+    );
+    setRouteName(
+      match?.route_name ||
+        CAMPUS_BUS_CORRIDORS[(num - 1) % CAMPUS_BUS_CORRIDORS.length]
+    );
+    if (match?.driver_phone && !driverPhone) {
+      setDriverPhone(match.driver_phone);
+    }
+  }
+
+  useEffect(() => {
+    driverPhoneRef.current = driverPhone;
+    if (typeof window !== "undefined" && driverPhone.trim()) {
+      window.localStorage.setItem("campusscan_driver_phone", driverPhone.trim());
+    }
+  }, [driverPhone]);
+
+  useEffect(() => {
+    routeNameRef.current = routeName;
+  }, [routeName]);
+
+  const activeBus = useMemo(
+    () =>
+      buses.find(
+        (b) =>
+          b.bus_code === selectedBusCode ||
+          b.bus_number === `BUS-${String(selectedBusCode).padStart(2, "0")}`
+      ) ?? null,
+    [buses, selectedBusCode]
+  );
 
   const stopBroadcastOnly = useCallback(async () => {
     if (watchIdRef.current !== null && navigator.geolocation) {
@@ -63,6 +125,7 @@ export function DriverGpsBroadcasterClient({
       wakeLockRef.current = null;
     }
     setBroadcasting(false);
+    setStartingGps(false);
   }, []);
 
   useEffect(() => {
@@ -71,91 +134,133 @@ export function DriverGpsBroadcasterClient({
     };
   }, [stopBroadcastOnly]);
 
-  const sendLocationPing = useCallback(
-    async (pos: GeolocationPosition) => {
-      const busId = selectedBusIdRef.current;
-      if (!busId) return;
+  const sendLocationPing = useCallback(async (pos: GeolocationPosition, isStart = false) => {
+    const now = Date.now();
+    if (!isStart && now - lastPingAtRef.current < 3500) return;
+    lastPingAtRef.current = now;
 
-      const now = Date.now();
-      if (now - lastPingAtRef.current < 3500) return;
-      lastPingAtRef.current = now;
+    const speedKmh =
+      pos.coords.speed !== null && pos.coords.speed >= 0
+        ? Number((pos.coords.speed * 3.6).toFixed(1))
+        : 0;
+    const lat = Number(pos.coords.latitude.toFixed(6));
+    const lng = Number(pos.coords.longitude.toFixed(6));
 
-      const speedKmh =
-        pos.coords.speed !== null && pos.coords.speed >= 0
-          ? Number((pos.coords.speed * 3.6).toFixed(1))
-          : 0;
-      const lat = Number(pos.coords.latitude.toFixed(6));
-      const lng = Number(pos.coords.longitude.toFixed(6));
-
-      try {
-        const res = await fetch("/api/buses/location", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            bus_id: busId,
-            lat,
-            lng,
-            speed_kmh: speedKmh,
-            heading:
-              pos.coords.heading !== null && !Number.isNaN(pos.coords.heading)
-                ? pos.coords.heading
-                : null,
-            accuracy_m: pos.coords.accuracy ?? null,
-            trip_status: "ON_ROUTE",
-          }),
-        });
-        const json = (await res.json()) as {
-          ok?: boolean;
-          error?: string;
-          live_location?: BusLiveLocation;
-        };
-
-        if (!res.ok) {
-          setError(json.error || "Failed to send GPS update.");
-          return;
-        }
-
-        setError(null);
-        setPingsSent((c) => c + 1);
-        setLastCoords({
+    try {
+      const res = await fetch("/api/buses/location", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          bus_code: selectedBusCodeRef.current,
+          driver_phone: driverPhoneRef.current.trim() || null,
+          route_name: routeNameRef.current.trim() || null,
+          is_trip_start: isStart || !firstPingSentRef.current,
           lat,
           lng,
-          speedKmh,
-          accuracy: pos.coords.accuracy ?? null,
-          updatedAt: json.live_location?.updated_at ?? new Date().toISOString(),
-        });
+          speed_kmh: speedKmh,
+          heading:
+            pos.coords.heading !== null && !Number.isNaN(pos.coords.heading)
+              ? pos.coords.heading
+              : null,
+          accuracy_m: pos.coords.accuracy ?? null,
+          trip_status: "ON_ROUTE",
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        bus_id?: string;
+        bus_number?: string;
+        error?: string;
+        live_location?: BusLiveLocation;
+      };
 
-        if (json.live_location) {
-          const liveLoc = json.live_location;
-          setBuses((prev) =>
-            prev.map((b) =>
-              b.id === busId
-                ? { ...b, trip_status: "ON_ROUTE", live_location: liveLoc }
-                : b
-            )
-          );
-        }
-      } catch {
-        setError("Network error while broadcasting GPS coordinates.");
+      if (!res.ok) {
+        setError(json.error || "Failed to send GPS update.");
+        setStartingGps(false);
+        return;
       }
-    },
-    []
-  );
+
+      const wasStart = isStart || !firstPingSentRef.current;
+      firstPingSentRef.current = true;
+      setStartingGps(false);
+      setError(null);
+      setPingsSent((c) => c + 1);
+      setLastCoords({
+        lat,
+        lng,
+        speedKmh,
+        accuracy: pos.coords.accuracy ?? null,
+        updatedAt: json.live_location?.updated_at ?? new Date().toISOString(),
+      });
+
+      if (json.live_location && json.bus_id) {
+        const liveLoc = json.live_location;
+        const returnedId = json.bus_id;
+        setBuses((prev) => {
+          const exists = prev.some((b) => b.id === returnedId);
+          if (!exists) {
+            return [
+              ...prev,
+              {
+                id: returnedId,
+                bus_number:
+                  json.bus_number || `BUS-${String(selectedBusCodeRef.current).padStart(2, "0")}`,
+                bus_code: selectedBusCodeRef.current,
+                route_name: routeNameRef.current,
+                vehicle_reg_no: null,
+                driver_name: null,
+                driver_phone: driverPhoneRef.current.trim() || null,
+                driver_profile_id: null,
+                capacity: 50,
+                start_lat: lat,
+                start_lng: lng,
+                trip_status: "ON_ROUTE",
+                is_active: true,
+                created_at: new Date().toISOString(),
+                updated_at: new Date().toISOString(),
+                stops: [],
+                live_location: liveLoc,
+                boarded_count: 0,
+              },
+            ];
+          }
+          return prev.map((b) =>
+            b.id === returnedId
+              ? {
+                  ...b,
+                  trip_status: "ON_ROUTE",
+                  driver_phone: driverPhoneRef.current.trim() || b.driver_phone,
+                  route_name: routeNameRef.current || b.route_name,
+                  start_lat: wasStart ? lat : b.start_lat,
+                  start_lng: wasStart ? lng : b.start_lng,
+                  live_location: liveLoc,
+                }
+              : b
+          );
+        });
+      }
+    } catch {
+      setError("Network error while sending GPS location.");
+      setStartingGps(false);
+    }
+  }, []);
 
   async function handleStartBroadcast() {
-    if (!selectedBusId) {
-      setError("Select a bus first.");
+    const cleanPhone = driverPhone.trim();
+    if (!cleanPhone || cleanPhone.length < 7) {
+      setError("Please enter Driver Phone Number first.");
       return;
     }
     if (!navigator.geolocation) {
-      setError("Browser Geolocation API unavailable. Ensure HTTPS is enabled.");
+      setError("Browser GPS unavailable. Allow Location permission & use HTTPS.");
       return;
     }
 
     setError(null);
+    setStartingGps(true);
     lastPingAtRef.current = 0;
+    firstPingSentRef.current = false;
 
-    // Request screen wake lock so mounted driver phones stay active
     const navWithWakeLock = navigator as Navigator & {
       wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };
     };
@@ -163,15 +268,24 @@ export function DriverGpsBroadcasterClient({
       try {
         wakeLockRef.current = await navWithWakeLock.wakeLock.request("screen");
       } catch {
-        // Ignore if battery saver blocks wake lock
+        // Ignore wake lock errors
       }
     }
 
     setBroadcasting(true);
+
+    // Capture exact initial starting location immediately where driver pressed START
+    navigator.geolocation.getCurrentPosition(
+      (pos) => void sendLocationPing(pos, true),
+      () => null,
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+
     watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => void sendLocationPing(pos),
+      (pos) => void sendLocationPing(pos, false),
       (geoErr) => {
         setError(`GPS Error: ${geoErr.message}`);
+        setStartingGps(false);
       },
       {
         enableHighAccuracy: true,
@@ -185,28 +299,27 @@ export function DriverGpsBroadcasterClient({
     setEndingTrip(true);
     await stopBroadcastOnly();
     try {
-      if (selectedBusId) {
-        await fetch("/api/buses/location", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "END_TRIP",
-            bus_id: selectedBusId,
-            trip_status: "REACHED",
-          }),
-        });
-        setBuses((prev) =>
-          prev.map((b) =>
-            b.id === selectedBusId ? { ...b, trip_status: "REACHED" } : b
-          )
-        );
-      }
+      await fetch("/api/buses/location", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "END_TRIP",
+          bus_code: selectedBusCode,
+          trip_status: "REACHED",
+        }),
+      });
+      setBuses((prev) =>
+        prev.map((b) =>
+          b.bus_code === selectedBusCode ||
+          b.bus_number === `BUS-${String(selectedBusCode).padStart(2, "0")}`
+            ? { ...b, trip_status: "REACHED" }
+            : b
+        )
+      );
     } finally {
       setEndingTrip(false);
     }
   }
-
-  const activeBus = buses.find((b) => b.id === selectedBusId) ?? buses[0] ?? null;
 
   if (!initialSchemaReady) {
     return (
@@ -220,6 +333,10 @@ export function DriverGpsBroadcasterClient({
           <code className="font-mono bg-amber-100 px-1.5 py-0.5 rounded">
             supabase/migrations/004_bus_tracking.sql
           </code>{" "}
+          and{" "}
+          <code className="font-mono bg-amber-100 px-1.5 py-0.5 rounded">
+            005_bus_boarding_and_presets.sql
+          </code>{" "}
           in Supabase SQL Editor.
         </p>
       </div>
@@ -228,132 +345,211 @@ export function DriverGpsBroadcasterClient({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="font-display font-bold text-2xl text-slate-900">
-          Bus Driver Live GPS Broadcaster
-        </h1>
-        <p className="text-sm text-slate-500 mt-1">
-          Stream live bus coordinates every 4 seconds so students can track arrival on
-          their portal map.
-        </p>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div>
+          <h1 className="font-display font-bold text-2xl text-slate-900">
+            Driver Bus GPS (Bus 1 – 33)
+          </h1>
+          <p className="text-sm text-slate-500 mt-0.5">
+            Tap your Bus Number, enter your Phone Number, and press{" "}
+            <strong>START BUS</strong> from your exact starting point.
+          </p>
+        </div>
+        {activeBus && (
+          <div className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50 px-3.5 py-2 text-xs font-bold text-teal-900 self-start">
+            <Users className="w-4 h-4 text-teal-700" />
+            <span>
+              Onboard Today: {activeBus.boarded_count ?? 0} / {activeBus.capacity ?? 50}
+            </span>
+          </div>
+        )}
       </div>
 
-      {buses.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">
-          No active buses found. Ask an administrator to register buses in Admin → Bus
-          Tracking.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-5">
-            <div>
-              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
-                Select College Bus
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-5">
+          {/* Step 1: Simple 1-33 Bus Number Grid */}
+          <div>
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold uppercase tracking-wider text-slate-600">
+                1. Tap Bus Number (1 – 33)
               </label>
-              <select
-                value={selectedBusId}
-                disabled={broadcasting}
-                onChange={(e) => setSelectedBusId(e.target.value)}
-                className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-900"
-              >
-                {buses.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.bus_number} — {b.route_name}
-                  </option>
-                ))}
-              </select>
+              <span className="font-mono font-extrabold text-sm text-[#13294b]">
+                BUS-{String(selectedBusCode).padStart(2, "0")}
+              </span>
             </div>
-
-            {error && (
-              <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 flex items-start gap-2">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
-                <span>{error}</span>
-              </div>
-            )}
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              {!broadcasting ? (
-                <button
-                  type="button"
-                  onClick={() => void handleStartBroadcast()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 px-4 text-sm cursor-pointer shadow-sm"
-                >
-                  <Radio className="w-4 h-4" />
-                  Start Live GPS Trip
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={endingTrip}
-                  onClick={() => void handleEndTrip()}
-                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold py-3.5 px-4 text-sm cursor-pointer shadow-sm"
-                >
-                  {endingTrip ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Square className="w-4 h-4" />
-                  )}
-                  End Trip &amp; Stop GPS
-                </button>
-              )}
-            </div>
-
-            <div
-              className={`rounded-xl border p-4 space-y-2 text-xs ${
-                broadcasting
-                  ? "border-emerald-300 bg-emerald-50 text-emerald-950"
-                  : "border-slate-200 bg-slate-50 text-slate-700"
-              }`}
-            >
-              <div className="flex items-center justify-between font-bold">
-                <span className="inline-flex items-center gap-1.5">
-                  {broadcasting ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 animate-pulse" />
-                  ) : (
-                    <Bus className="w-4 h-4 text-slate-500" />
-                  )}
-                  {broadcasting ? "LIVE BROADCAST ACTIVE" : "STANDBY"}
-                </span>
-                <span className="font-mono">{pingsSent} pings sent</span>
-              </div>
-
-              {lastCoords ? (
-                <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[11px]">
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-teal-700" />
-                    {lastCoords.lat}, {lastCoords.lng}
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Gauge className="w-3.5 h-3.5 text-teal-700" />
-                    {lastCoords.speedKmh} km/h
-                  </span>
-                  <span className="inline-flex items-center gap-1">
-                    <Navigation className="w-3.5 h-3.5 text-teal-700" />
-                    Accuracy: {lastCoords.accuracy ? `±${Math.round(lastCoords.accuracy)}m` : "—"}
-                  </span>
-                  <span>
-                    Last: {new Date(lastCoords.updatedAt).toLocaleTimeString()}
-                  </span>
-                </div>
-              ) : (
-                <p className="text-slate-500">
-                  Keep this page visible on your mounted phone during the trip for
-                  uninterrupted GPS streaming.
-                </p>
-              )}
+            <div className="grid grid-cols-6 sm:grid-cols-7 gap-1.5 max-h-44 overflow-y-auto p-1 bg-slate-50 rounded-xl border border-slate-200">
+              {BUS_NUMBERS.map((num) => {
+                const isSelected = selectedBusCode === num;
+                const busMatch = buses.find(
+                  (b) =>
+                    b.bus_code === num ||
+                    b.bus_number === `BUS-${String(num).padStart(2, "0")}`
+                );
+                const isOnRoute = busMatch?.trip_status === "ON_ROUTE";
+                return (
+                  <button
+                    key={num}
+                    type="button"
+                    disabled={broadcasting}
+                    onClick={() => handleSelectBusCode(num)}
+                    className={`relative rounded-lg py-2 font-mono font-bold text-sm transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-[#13294b] text-white shadow-xs"
+                        : "bg-white hover:bg-teal-50 text-slate-800 border border-slate-200"
+                    }`}
+                  >
+                    {num}
+                    {isOnRoute && (
+                      <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
-          <div className="lg:col-span-7">
-            <LeafletBusMap
-              buses={buses}
-              selectedBusId={activeBus?.id}
-              focusSelected
-              heightClass="h-[380px] sm:h-[440px]"
-            />
+          {/* Step 2: Driver Phone Number ONLY (no number plate) */}
+          <div>
+            <label
+              htmlFor="driver-phone"
+              className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+            >
+              2. Driver Phone Number
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                id="driver-phone"
+                type="tel"
+                inputMode="numeric"
+                disabled={broadcasting}
+                value={driverPhone}
+                onChange={(e) => setDriverPhone(e.target.value)}
+                placeholder="Enter 10-digit mobile number"
+                className="w-full rounded-xl border border-slate-300 pl-10 pr-4 py-3 text-base font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-500"
+              />
+            </div>
+          </div>
+
+          {/* Optional Corridor Selection */}
+          <div>
+            <label
+              htmlFor="driver-route"
+              className="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1.5"
+            >
+              Route Towards College (Paritala)
+            </label>
+            <select
+              id="driver-route"
+              disabled={broadcasting}
+              value={routeName}
+              onChange={(e) => setRouteName(e.target.value)}
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800"
+            >
+              {CAMPUS_BUS_CORRIDORS.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+              {!CAMPUS_BUS_CORRIDORS.includes(
+                routeName as (typeof CAMPUS_BUS_CORRIDORS)[number]
+              ) && <option value={routeName}>{routeName}</option>}
+            </select>
+          </div>
+
+          {error && (
+            <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 flex items-start gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {/* Step 3: Big One-Tap Start / Stop */}
+          {!broadcasting ? (
+            <button
+              type="button"
+              disabled={startingGps}
+              onClick={() => void handleStartBroadcast()}
+              className="w-full inline-flex items-center justify-center gap-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-70 text-white font-extrabold py-4 px-5 text-base cursor-pointer shadow-md"
+            >
+              {startingGps ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Radio className="w-5 h-5" />
+              )}
+              {startingGps ? "Getting Exact Location..." : "3. START BUS LOCATION"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={endingTrip}
+              onClick={() => void handleEndTrip()}
+              className="w-full inline-flex items-center justify-center gap-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold py-4 px-5 text-base cursor-pointer shadow-md"
+            >
+              {endingTrip ? (
+                <Loader2 className="w-5 h-5 animate-spin" />
+              ) : (
+                <Square className="w-5 h-5" />
+              )}
+              STOP BUS TRIP
+            </button>
+          )}
+
+          <div
+            className={`rounded-xl border p-4 space-y-2 text-xs ${
+              broadcasting
+                ? "border-emerald-300 bg-emerald-50 text-emerald-950"
+                : "border-slate-200 bg-slate-50 text-slate-700"
+            }`}
+          >
+            <div className="flex items-center justify-between font-bold">
+              <span className="inline-flex items-center gap-1.5">
+                {broadcasting ? (
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 animate-pulse" />
+                ) : (
+                  <Bus className="w-4 h-4 text-slate-500" />
+                )}
+                {broadcasting ? "LIVE LOCATION SHARING ON" : "READY TO START"}
+              </span>
+              <span className="font-mono">{pingsSent} updates</span>
+            </div>
+
+            {lastCoords ? (
+              <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[11px]">
+                <span className="inline-flex items-center gap-1">
+                  <MapPin className="w-3.5 h-3.5 text-teal-700" />
+                  {lastCoords.lat}, {lastCoords.lng}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Gauge className="w-3.5 h-3.5 text-teal-700" />
+                  {lastCoords.speedKmh} km/h
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Navigation className="w-3.5 h-3.5 text-teal-700" />
+                  {lastCoords.accuracy ? `±${Math.round(lastCoords.accuracy)}m` : "GPS locked"}
+                </span>
+                <span>{new Date(lastCoords.updatedAt).toLocaleTimeString()}</span>
+              </div>
+            ) : (
+              <p className="text-slate-600 leading-relaxed">
+                Keep this browser tab open in the phone holder (Screen Wake Lock keeps the
+                screen awake). To track when the phone screen is completely locked, install
+                the free <strong>Traccar Client</strong> Android app pointed at{" "}
+                <code className="font-mono">/api/buses/telemetry</code>.
+              </p>
+            )}
           </div>
         </div>
-      )}
+
+        <div className="lg:col-span-7">
+          <LeafletBusMap
+            buses={buses}
+            selectedBusId={activeBus?.id}
+            focusSelected
+            heightClass="h-[380px] sm:h-[480px]"
+          />
+        </div>
+      </div>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
 import {
   calculateDistanceKm,
+  COLLEGE_CAMPUS,
   estimateEtaMinutes,
   formatDistance,
   getSignalAgeSeconds,
@@ -21,8 +22,22 @@ import {
   RefreshCw,
   AlertTriangle,
   Phone,
+  Users,
 } from "lucide-react";
 import type { BusLiveLocation, BusTripStatus, BusWithRelations } from "@/types/database";
+
+const CORRIDOR_FILTERS = [
+  "ALL",
+  "Nandigama",
+  "Jaggayyapeta",
+  "Chilakallu",
+  "Gollapudi",
+  "Ibrahimpatnam",
+  "Bhavanipuram",
+  "Singh Nagar",
+  "Chittinagar",
+  "Mangalagiri",
+];
 
 function playProximityChime() {
   try {
@@ -47,6 +62,29 @@ function playProximityChime() {
   }
 }
 
+function getSeatBadge(boarded: number, capacity: number) {
+  const ratio = capacity > 0 ? boarded / capacity : 0;
+  if (boarded >= capacity) {
+    return {
+      label: "FULL",
+      classes: "bg-rose-100 text-rose-800 border-rose-200",
+      bar: "bg-rose-500",
+    };
+  }
+  if (ratio >= 0.8) {
+    return {
+      label: "Filling Fast",
+      classes: "bg-amber-100 text-amber-800 border-amber-200",
+      bar: "bg-amber-500",
+    };
+  }
+  return {
+    label: "Seats Available",
+    classes: "bg-emerald-100 text-emerald-800 border-emerald-200",
+    bar: "bg-emerald-500",
+  };
+}
+
 export function StudentBusTrackerClient({
   initialSchemaReady,
   initialBuses,
@@ -56,9 +94,14 @@ export function StudentBusTrackerClient({
 }) {
   const [schemaReady, setSchemaReady] = useState(initialSchemaReady);
   const [buses, setBuses] = useState<BusWithRelations[]>(initialBuses);
-  const [selectedBusId, setSelectedBusId] = useState<string>(
-    initialBuses[0]?.id ?? ""
-  );
+  const [corridorFilter, setCorridorFilter] = useState<string>("ALL");
+
+  const defaultSelected = useMemo(() => {
+    const liveOne = initialBuses.find((b) => b.trip_status === "ON_ROUTE");
+    return liveOne?.id ?? initialBuses[0]?.id ?? "";
+  }, [initialBuses]);
+
+  const [selectedBusId, setSelectedBusId] = useState<string>(defaultSelected);
   const [showAllBuses, setShowAllBuses] = useState(false);
   const [selectedStopId, setSelectedStopId] = useState<string>("");
   const [studentLocation, setStudentLocation] = useState<{
@@ -72,12 +115,21 @@ export function StudentBusTrackerClient({
   const watchRef = useRef<number | null>(null);
   const alertFiredKeyRef = useRef<string | null>(null);
 
+  const filteredBuses = useMemo(() => {
+    if (corridorFilter === "ALL") return buses;
+    const term = corridorFilter.toLowerCase();
+    return buses.filter((b) => b.route_name.toLowerCase().includes(term));
+  }, [buses, corridorFilter]);
+
   const selectedBus = useMemo(
-    () => buses.find((b) => b.id === selectedBusId) ?? buses[0] ?? null,
-    [buses, selectedBusId]
+    () =>
+      filteredBuses.find((b) => b.id === selectedBusId) ??
+      filteredBuses[0] ??
+      buses[0] ??
+      null,
+    [buses, filteredBuses, selectedBusId]
   );
 
-  // Tick every 5s so live signal age ("4s ago") updates accurately
   useEffect(() => {
     const id = window.setInterval(() => setNowTick(Date.now()), 5000);
     return () => window.clearInterval(id);
@@ -102,7 +154,7 @@ export function StudentBusTrackerClient({
     }
   }, []);
 
-  // Subscribe to Supabase Realtime live GPS + bus status changes (+ 15s fallback poll)
+  // Live updates via Supabase Realtime on GPS coordinates, bus status, AND barcode boarding attendance
   useEffect(() => {
     if (!schemaReady) return;
     const supabase = createSupabaseBrowserClient();
@@ -129,6 +181,10 @@ export function StudentBusTrackerClient({
           const row = payload.new as {
             id?: string;
             trip_status?: BusTripStatus;
+            driver_phone?: string | null;
+            route_name?: string;
+            start_lat?: number | null;
+            start_lng?: number | null;
             is_active?: boolean;
           };
           if (!row?.id) return;
@@ -138,11 +194,23 @@ export function StudentBusTrackerClient({
                 ? {
                     ...bus,
                     trip_status: row.trip_status ?? bus.trip_status,
+                    driver_phone:
+                      row.driver_phone !== undefined ? row.driver_phone : bus.driver_phone,
+                    route_name: row.route_name ?? bus.route_name,
+                    start_lat: row.start_lat !== undefined ? row.start_lat : bus.start_lat,
+                    start_lng: row.start_lng !== undefined ? row.start_lng : bus.start_lng,
                     is_active: row.is_active ?? bus.is_active,
                   }
                 : bus
             )
           );
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "attendance" },
+        () => {
+          void refreshFleet();
         }
       )
       .subscribe();
@@ -202,11 +270,11 @@ export function StudentBusTrackerClient({
     if (studentLocation) {
       return { label: "Your Location", lat: studentLocation.lat, lng: studentLocation.lng };
     }
-    const lastStop = selectedBus?.stops[selectedBus.stops.length - 1];
-    if (lastStop) {
-      return { label: lastStop.stop_name, lat: lastStop.lat, lng: lastStop.lng };
-    }
-    return null;
+    return {
+      label: COLLEGE_CAMPUS.place,
+      lat: COLLEGE_CAMPUS.lat,
+      lng: COLLEGE_CAMPUS.lng,
+    };
   }, [selectedBus, selectedStopId, studentLocation]);
 
   const distanceAndEta = useMemo(() => {
@@ -228,7 +296,6 @@ export function StudentBusTrackerClient({
       distanceAndEta.km <= 1.0
   );
 
-  // Proximity alert sound effect (plays once per bus/stop pairing when within 1 km)
   useEffect(() => {
     if (!withinProximity || !selectedBus) return;
     const key = `${selectedBus.id}:${selectedStopId || "gps"}`;
@@ -253,7 +320,7 @@ export function StudentBusTrackerClient({
           Bus GPS Tracking Setup Pending
         </div>
         <p className="text-sm">
-          Run the database migration{" "}
+          Run{" "}
           <code className="font-mono bg-amber-100 px-1.5 py-0.5 rounded">
             supabase/migrations/004_bus_tracking.sql
           </code>{" "}
@@ -268,10 +335,11 @@ export function StudentBusTrackerClient({
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
           <h1 className="font-display font-bold text-2xl text-slate-900">
-            Live College Bus GPS Tracker
+            Live College Bus GPS &amp; Seat Availability
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Real-time campus bus coordinates, route stops, and estimated arrival time.
+            Compare buses on your route — live onboard student counts update automatically
+            when boarding barcodes are scanned.
           </p>
         </div>
 
@@ -322,6 +390,24 @@ export function StudentBusTrackerClient({
         </div>
       </div>
 
+      {/* Corridor Filter Bar (Lets students compare multiple buses on the same route!) */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {CORRIDOR_FILTERS.map((corridor) => (
+          <button
+            key={corridor}
+            type="button"
+            onClick={() => setCorridorFilter(corridor)}
+            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+              corridorFilter === corridor
+                ? "bg-[#13294b] text-white"
+                : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            {corridor === "ALL" ? `All Corridors (${buses.length})` : corridor}
+          </button>
+        ))}
+      </div>
+
       {withinProximity && distanceAndEta && (
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50 px-5 py-3.5 text-sm text-emerald-900 flex items-center gap-3">
           <Bell className="w-5 h-5 text-emerald-600 shrink-0 animate-bounce" />
@@ -333,70 +419,82 @@ export function StudentBusTrackerClient({
         </div>
       )}
 
-      {buses.length === 0 ? (
+      {filteredBuses.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
           <Bus className="w-10 h-10 text-slate-400 mx-auto" />
           <h2 className="font-display font-bold text-lg text-slate-900">
-            No Active College Buses Configured
+            No Buses Matching Corridor
           </h2>
           <p className="text-sm text-slate-500 max-w-md mx-auto">
-            College transport administrators have not added active bus routes yet. Check
-            back once routes are published in Admin → Bus Tracking.
+            Try switching the corridor filter to All Corridors or wait for a bus driver to
+            start live location.
           </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left: Fleet List + Live Stats + Map */}
+          {/* Left: Live Map + Telemetry */}
           <div className="lg:col-span-8 space-y-4">
-            {/* Bus Picker Pills */}
-            <div className="flex flex-wrap items-center gap-2">
-              {buses.map((bus) => {
-                const isSelected = selectedBus?.id === bus.id && !showAllBuses;
-                return (
-                  <button
-                    key={bus.id}
-                    type="button"
-                    onClick={() => {
-                      setShowAllBuses(false);
-                      setSelectedBusId(bus.id);
-                      setSelectedStopId("");
-                    }}
-                    className={`inline-flex items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
-                      isSelected
-                        ? "border-[#13294b] bg-[#13294b] text-white shadow-xs"
-                        : "border-slate-200 bg-white hover:bg-slate-50 text-slate-800"
-                    }`}
-                  >
-                    <Bus className="w-3.5 h-3.5 text-teal-400" />
-                    <span>{bus.bus_number}</span>
-                    <span
-                      className={`w-2 h-2 rounded-full ${
-                        bus.trip_status === "ON_ROUTE"
-                          ? "bg-emerald-400"
-                          : "bg-slate-300"
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex flex-wrap items-center gap-2 max-h-28 overflow-y-auto">
+                {filteredBuses.map((bus) => {
+                  const isSelected = selectedBus?.id === bus.id && !showAllBuses;
+                  const cap = bus.capacity ?? 50;
+                  const boarded = bus.boarded_count ?? 0;
+                  return (
+                    <button
+                      key={bus.id}
+                      type="button"
+                      onClick={() => {
+                        setShowAllBuses(false);
+                        setSelectedBusId(bus.id);
+                        setSelectedStopId("");
+                      }}
+                      className={`inline-flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                        isSelected
+                          ? "border-[#13294b] bg-[#13294b] text-white shadow-xs"
+                          : "border-slate-200 bg-white hover:bg-slate-50 text-slate-800"
                       }`}
-                    />
-                  </button>
-                );
-              })}
+                    >
+                      <Bus className="w-3.5 h-3.5 text-teal-400" />
+                      <span>{bus.bus_number}</span>
+                      <span
+                        className={`rounded-md px-1.5 py-0.5 font-mono text-[10px] ${
+                          isSelected
+                            ? "bg-white/15 text-white"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {boarded}/{cap}
+                      </span>
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          bus.trip_status === "ON_ROUTE"
+                            ? "bg-emerald-400"
+                            : "bg-slate-300"
+                        }`}
+                      />
+                    </button>
+                  );
+                })}
+              </div>
 
-              {buses.length > 1 && (
+              {filteredBuses.length > 1 && (
                 <button
                   type="button"
                   onClick={() => setShowAllBuses((v) => !v)}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer ${
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold cursor-pointer shrink-0 ${
                     showAllBuses
                       ? "border-teal-600 bg-teal-600 text-white"
                       : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
                   }`}
                 >
-                  All Buses ({buses.length})
+                  All Buses ({filteredBuses.length})
                 </button>
               )}
             </div>
 
             <LeafletBusMap
-              buses={buses}
+              buses={filteredBuses}
               selectedBusId={selectedBus?.id}
               studentLocation={studentLocation}
               focusSelected={!showAllBuses}
@@ -406,9 +504,18 @@ export function StudentBusTrackerClient({
               }}
             />
 
-            {/* Selected Bus Live Telemetry Cards */}
             {selectedBus && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="bg-white rounded-xl border border-slate-200 p-3.5">
+                  <p className="text-[11px] font-semibold uppercase text-slate-500 flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5 text-teal-600" />
+                    Students Onboard
+                  </p>
+                  <p className="font-display font-bold text-sm text-slate-900 mt-1">
+                    {selectedBus.boarded_count ?? 0} / {selectedBus.capacity ?? 50}
+                  </p>
+                </div>
+
                 <div className="bg-white rounded-xl border border-slate-200 p-3.5">
                   <p className="text-[11px] font-semibold uppercase text-slate-500 flex items-center gap-1">
                     <Radio className="w-3.5 h-3.5 text-teal-600" />
@@ -416,7 +523,7 @@ export function StudentBusTrackerClient({
                   </p>
                   <p className="font-display font-bold text-sm text-slate-900 mt-1">
                     {signalAgeSec === null
-                      ? "No Signal Yet"
+                      ? "Waiting to Start"
                       : signalFresh
                         ? `Live (${signalAgeSec}s ago)`
                         : `Last: ${Math.round(signalAgeSec / 60)}m ago`}
@@ -446,45 +553,92 @@ export function StudentBusTrackerClient({
                       : "—"}
                   </p>
                 </div>
-
-                <div className="bg-white rounded-xl border border-slate-200 p-3.5">
-                  <p className="text-[11px] font-semibold uppercase text-slate-500 flex items-center gap-1">
-                    <Bus className="w-3.5 h-3.5 text-teal-600" />
-                    Trip Status
-                  </p>
-                  <p className="font-display font-bold text-sm text-slate-900 mt-1">
-                    {selectedBus.trip_status.replace("_", " ")}
-                  </p>
-                </div>
               </div>
             )}
           </div>
 
-          {/* Right: Route Info & Stops */}
-          {selectedBus && (
-            <div className="lg:col-span-4 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
-              <div className="border-b border-slate-100 pb-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="rounded-lg bg-[#13294b] text-white font-mono font-bold text-xs px-2.5 py-1">
-                    {selectedBus.bus_number}
-                  </span>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      selectedBus.trip_status === "ON_ROUTE"
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-100 text-slate-700"
-                    }`}
-                  >
-                    {selectedBus.trip_status.replace("_", " ")}
-                  </span>
-                </div>
-                <h2 className="font-display font-bold text-base text-slate-900 mt-2">
-                  {selectedBus.route_name}
+          {/* Right: Same-Route Bus Occupancy Comparison + Selected Bus Details */}
+          <div className="lg:col-span-4 space-y-4">
+            {/* Compare Buses & Seat Crowd Card */}
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="font-display font-bold text-sm text-slate-900">
+                  Seat Occupancy ({corridorFilter === "ALL" ? "All Buses" : corridorFilter})
                 </h2>
-                {selectedBus.driver_name && (
-                  <p className="text-xs text-slate-600 mt-1 flex items-center gap-2 flex-wrap">
-                    <span>Driver: {selectedBus.driver_name}</span>
-                    {selectedBus.driver_phone && (
+                <span className="text-[11px] font-mono text-slate-500">Live Scan Count</span>
+              </div>
+              <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
+                {filteredBuses.map((bus) => {
+                  const cap = bus.capacity ?? 50;
+                  const boarded = bus.boarded_count ?? 0;
+                  const pct = Math.min(100, Math.round((boarded / Math.max(1, cap)) * 100));
+                  const badge = getSeatBadge(boarded, cap);
+                  const active = selectedBus?.id === bus.id;
+                  return (
+                    <button
+                      key={bus.id}
+                      type="button"
+                      onClick={() => {
+                        setShowAllBuses(false);
+                        setSelectedBusId(bus.id);
+                      }}
+                      className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer space-y-1.5 ${
+                        active
+                          ? "border-teal-500 bg-teal-50/50"
+                          : "border-slate-100 bg-slate-50 hover:bg-slate-100"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-xs text-slate-900">
+                          {bus.bus_number}
+                          {bus.trip_status === "ON_ROUTE" && (
+                            <span className="ml-1.5 text-[10px] font-sans text-emerald-700 font-bold">
+                              • LIVE
+                            </span>
+                          )}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.classes}`}
+                        >
+                          {boarded}/{cap} • {badge.label}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate">{bus.route_name}</p>
+                      <div className="h-1.5 w-full rounded-full bg-slate-200 overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${badge.bar}`}
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {selectedBus && (
+              <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4">
+                <div className="border-b border-slate-100 pb-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="rounded-lg bg-[#13294b] text-white font-mono font-bold text-xs px-2.5 py-1">
+                      {selectedBus.bus_number}
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        selectedBus.trip_status === "ON_ROUTE"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-slate-100 text-slate-700"
+                      }`}
+                    >
+                      {selectedBus.trip_status.replace("_", " ")}
+                    </span>
+                  </div>
+                  <h2 className="font-display font-bold text-sm text-slate-900 mt-2">
+                    {selectedBus.route_name}
+                  </h2>
+                  {selectedBus.driver_phone && (
+                    <p className="text-xs text-slate-600 mt-1 flex items-center gap-2">
+                      <span>Driver Contact:</span>
                       <a
                         href={`tel:${selectedBus.driver_phone}`}
                         className="inline-flex items-center gap-1 text-teal-700 font-semibold hover:underline"
@@ -492,81 +646,65 @@ export function StudentBusTrackerClient({
                         <Phone className="w-3 h-3" />
                         {selectedBus.driver_phone}
                       </a>
-                    )}
-                  </p>
-                )}
-              </div>
-
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-500">
-                    Route Stops ({selectedBus.stops.length})
-                  </h3>
-                  {selectedStopId && (
-                    <button
-                      type="button"
-                      onClick={() => setSelectedStopId("")}
-                      className="text-xs text-teal-700 font-semibold hover:underline cursor-pointer"
-                    >
-                      Clear target
-                    </button>
+                    </p>
                   )}
                 </div>
 
-                {selectedBus.stops.length === 0 ? (
-                  <p className="text-xs text-slate-500">
-                    No fixed stops added for this route yet.
-                  </p>
-                ) : (
-                  <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-                    {selectedBus.stops.map((stop) => {
-                      const stopDist = selectedBus.live_location
-                        ? calculateDistanceKm(
-                            selectedBus.live_location.lat,
-                            selectedBus.live_location.lng,
-                            stop.lat,
-                            stop.lng
-                          )
-                        : null;
-                      const isTarget = selectedStopId === stop.id;
-                      return (
-                        <button
-                          key={stop.id}
-                          type="button"
-                          onClick={() => setSelectedStopId(stop.id)}
-                          className={`w-full text-left p-3 rounded-xl border transition-colors cursor-pointer flex items-start justify-between gap-2 ${
-                            isTarget
-                              ? "border-teal-500 bg-teal-50/70"
-                              : "border-slate-100 bg-slate-50 hover:bg-slate-100"
-                          }`}
-                        >
-                          <div className="flex items-start gap-2.5 min-w-0">
-                            <span className="w-6 h-6 rounded-full bg-[#13294b] text-white text-[11px] font-bold flex items-center justify-center shrink-0 mt-0.5">
-                              {stop.stop_order}
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-900 truncate">
-                                {stop.stop_name}
-                              </p>
-                              <p className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                                <MapPin className="w-3 h-3 text-teal-600" />
-                                {stop.scheduled_time || "Scheduled stop"}
-                              </p>
+                {selectedBus.stops.length > 0 && (
+                  <div className="space-y-2">
+                    <h3 className="font-display font-bold text-xs uppercase tracking-wider text-slate-500">
+                      Stops ({selectedBus.stops.length})
+                    </h3>
+                    <div className="space-y-2 max-h-[220px] overflow-y-auto pr-1">
+                      {selectedBus.stops.map((stop) => {
+                        const stopDist = selectedBus.live_location
+                          ? calculateDistanceKm(
+                              selectedBus.live_location.lat,
+                              selectedBus.live_location.lng,
+                              stop.lat,
+                              stop.lng
+                            )
+                          : null;
+                        const isTarget = selectedStopId === stop.id;
+                        return (
+                          <button
+                            key={stop.id}
+                            type="button"
+                            onClick={() => setSelectedStopId(stop.id)}
+                            className={`w-full text-left p-2.5 rounded-xl border transition-colors cursor-pointer flex items-center justify-between gap-2 ${
+                              isTarget
+                                ? "border-teal-500 bg-teal-50/70"
+                                : "border-slate-100 bg-slate-50 hover:bg-slate-100"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="w-5 h-5 rounded-full bg-[#13294b] text-white text-[10px] font-bold flex items-center justify-center shrink-0">
+                                {stop.stop_order}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="text-xs font-semibold text-slate-900 truncate">
+                                  {stop.stop_name}
+                                </p>
+                                <p className="text-[10px] text-slate-500 flex items-center gap-1">
+                                  <MapPin className="w-2.5 h-2.5 text-teal-600" />
+                                  {stop.scheduled_time || "Stop"}
+                                </p>
+                              </div>
                             </div>
-                          </div>
-                          {stopDist !== null && (
-                            <span className="text-[11px] font-mono font-semibold text-teal-800 shrink-0">
-                              {formatDistance(stopDist)}
-                            </span>
-                          )}
-                        </button>
-                      );
-                    })}
+                            {stopDist !== null && (
+                              <span className="text-[11px] font-mono font-semibold text-teal-800 shrink-0">
+                                {formatDistance(stopDist)}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                 )}
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>

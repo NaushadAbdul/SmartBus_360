@@ -45,11 +45,13 @@ export async function POST(request: Request) {
       .from("buses")
       .insert({
         bus_number: payload.bus_number,
+        bus_code: payload.bus_code ?? null,
         route_name: payload.route_name,
         vehicle_reg_no: payload.vehicle_reg_no || null,
         driver_name: payload.driver_name || null,
         driver_phone: payload.driver_phone || null,
         driver_profile_id: payload.driver_profile_id || null,
+        capacity: payload.capacity ?? 50,
         device_key: deviceKey,
         trip_status: payload.trip_status,
         is_active: payload.is_active,

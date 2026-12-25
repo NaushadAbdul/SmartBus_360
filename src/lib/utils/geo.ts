@@ -1,3 +1,22 @@
+export const COLLEGE_CAMPUS = {
+  name: "Amrita Sai Institute of Science & Technology",
+  place: "Paritala, Vijayawada",
+  lat: 16.6135,
+  lng: 80.4255,
+} as const;
+
+export const CAMPUS_BUS_CORRIDORS = [
+  "Nandigama → Paritala College",
+  "Jaggayyapeta → Paritala College",
+  "Chilakallu → Paritala College",
+  "Gollapudi → Paritala College",
+  "Ibrahimpatnam → Gollapudi → College",
+  "Bhavanipuram → Paritala College",
+  "Singh Nagar → Paritala College",
+  "Chittinagar → Paritala College",
+  "Mangalagiri → Paritala College",
+] as const;
+
 export function calculateDistanceKm(
   lat1: number,
   lng1: number,
