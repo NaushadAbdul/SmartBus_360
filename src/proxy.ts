@@ -52,17 +52,18 @@ export async function proxy(request: NextRequest) {
   const { data: claimsData } = await supabase.auth.getClaims();
   const claims = claimsData?.claims ?? null;
 
+  const isDriverArea = pathname === "/driver" || pathname.startsWith("/driver/");
   const isProtected =
-    pathname.startsWith("/admin") ||
-    pathname.startsWith("/staff") ||
-    pathname.startsWith("/driver") ||
-    pathname.startsWith("/student");
+    pathname === "/admin" ||
+    pathname.startsWith("/admin/") ||
+    pathname === "/staff" ||
+    pathname.startsWith("/staff/") ||
+    isDriverArea ||
+    pathname === "/student" ||
+    pathname.startsWith("/student/");
 
   if (!claims && isProtected) {
-    const loginUrl = new URL(
-      pathname.startsWith("/driver") ? "/driver-login" : "/login",
-      request.url
-    );
+    const loginUrl = new URL(isDriverArea ? "/driver-login" : "/login", request.url);
     loginUrl.searchParams.set("redirect", pathname);
     return NextResponse.redirect(loginUrl);
   }

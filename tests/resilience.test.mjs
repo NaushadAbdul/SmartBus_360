@@ -95,6 +95,11 @@ test("Bus GPS tracking migration, APIs, and pages are wired with RLS and auth", 
   assert.ok(fs.existsSync(path.resolve("src/app/staff/bus-tracker/page.tsx")));
   assert.ok(fs.existsSync(path.resolve("src/app/driver/bus-tracker/page.tsx")));
   assert.ok(fs.existsSync(path.resolve("src/app/driver-login/page.tsx")));
+  const proxySrc = fs.readFileSync(path.resolve("src/proxy.ts"), "utf8");
+  assert.ok(
+    proxySrc.includes('pathname.startsWith("/driver/")'),
+    "proxy.ts must guard /driver/ without matching /driver-login"
+  );
   assert.ok(fs.existsSync(path.resolve("supabase/migrations/006_driver_role.sql")));
   assert.ok(fs.existsSync(path.resolve("src/app/admin/buses/page.tsx")));
 });
