@@ -28,12 +28,30 @@ export async function proxy(request: NextRequest) {
     },
   });
 
+  const { pathname, searchParams } = request.nextUrl;
+  if (
+    pathname === "/" &&
+    (searchParams.has("code") ||
+      (searchParams.has("token_hash") && searchParams.has("type")) ||
+      searchParams.has("error"))
+  ) {
+    if (searchParams.has("error") && !searchParams.has("code")) {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("error", "oauth-failed");
+      const desc = searchParams.get("error_description") || searchParams.get("error");
+      if (desc) loginUrl.searchParams.set("msg", desc);
+      return NextResponse.redirect(loginUrl);
+    }
+    const callbackUrl = new URL("/auth/callback", request.url);
+    searchParams.forEach((value, key) => callbackUrl.searchParams.set(key, value));
+    return NextResponse.redirect(callbackUrl);
+  }
+
   // Fast local JWKS verification (~2ms) instead of 400ms remote /auth/v1/user roundtrip;
   // server layouts & API routes still verify active DB profile & role via requireRole/requireApiRole.
   const { data: claimsData } = await supabase.auth.getClaims();
   const claims = claimsData?.claims ?? null;
 
-  const { pathname } = request.nextUrl;
   const isProtected =
     pathname.startsWith("/admin") ||
     pathname.startsWith("/staff") ||

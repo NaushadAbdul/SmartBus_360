@@ -7,7 +7,8 @@ export async function createSupabaseServerClient() {
   const { url, anonKey } = getSupabasePublicEnv();
   const isProdHttps =
     process.env.NODE_ENV === "production" &&
-    (process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") ?? false);
+    (Boolean(process.env.VERCEL) ||
+      (process.env.NEXT_PUBLIC_APP_URL?.startsWith("https://") ?? false));
 
   return createServerClient(url, anonKey, {
     cookies: {

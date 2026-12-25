@@ -137,7 +137,11 @@ export async function POST(request: Request) {
 
         let userId: string | null = null;
         const initialPassword = payload.portal_password?.trim();
-        const appOrigin = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+        const appOrigin =
+          process.env.NEXT_PUBLIC_APP_URL?.trim().replace(/\/+$/, "") ||
+          (process.env.VERCEL_PROJECT_PRODUCTION_URL
+            ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+            : new URL(request.url).origin);
 
         if (payload.send_verification_email) {
           const { data: invited, error: inviteErr } =
