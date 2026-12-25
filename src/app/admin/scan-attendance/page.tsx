@@ -1,0 +1,16 @@
+import { getActiveSessions } from "@/lib/data/catalog";
+import { getISTDateString } from "@/lib/utils/ist-date";
+import { MobileBarcodeScanner } from "@/components/scanner/MobileBarcodeScanner";
+
+export const dynamic = "force-dynamic";
+
+export default async function AdminScanAttendancePage() {
+  const sessions = await getActiveSessions();
+
+  return (
+    <MobileBarcodeScanner
+      sessions={sessions}
+      todayIST={getISTDateString()}
+    />
+  );
+}

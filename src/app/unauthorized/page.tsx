@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { ShieldAlert, ArrowLeft } from "lucide-react";
+
+export default async function UnauthorizedPage(
+  props: PageProps<"/unauthorized">
+) {
+  const search = await props.searchParams;
+  const isDomainBlocked = search.reason === "student-domain";
+
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-[#f4f6f9] px-4">
+      <div className="max-w-md w-full bg-white rounded-2xl border border-slate-200 shadow-lg p-8 text-center space-y-4">
+        <div className="w-14 h-14 rounded-2xl bg-red-50 border border-red-200 text-red-600 flex items-center justify-center mx-auto">
+          <ShieldAlert className="w-7 h-7" />
+        </div>
+        <h1 className="font-display font-bold text-2xl text-slate-900">
+          {isDomainBlocked ? "Institutional Email Required" : "Access Restricted"}
+        </h1>
+        <p className="text-sm text-slate-600 leading-relaxed">
+          {isDomainBlocked
+            ? "Personal email accounts are not allowed. Students must sign in using an official @amritasai.org.in college email address."
+            : "You do not have permission to view this portal or administrative tool. Every route and API endpoint enforces strict server-side role verification."}
+        </p>
+        <div className="pt-2 flex flex-wrap justify-center gap-3">
+          <Link
+            href={isDomainBlocked ? "/login" : "/"}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white font-semibold text-sm px-5 py-2.5 transition-colors"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            {isDomainBlocked ? "Back to Sign In" : "Return to My Dashboard"}
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}

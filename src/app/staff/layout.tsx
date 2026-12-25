@@ -1,0 +1,32 @@
+import { requireRole } from "@/lib/auth/session";
+import { getCollegeSettings } from "@/lib/data/settings";
+import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
+
+export default async function StaffLayout({ children }: { children: React.ReactNode }) {
+  const [profile, settings] = await Promise.all([
+    requireRole(["STAFF", "ADMIN"]),
+    getCollegeSettings(),
+  ]);
+
+  const perms = profile.staff_permissions;
+  const navItems: NavItem[] = [
+    { label: "Dashboard", href: "/staff/dashboard", icon: "dashboard" },
+  ];
+  if (profile.role === "ADMIN" || perms?.can_scan) {
+    navItems.push({ label: "Scan Attendance", href: "/staff/scan-attendance", icon: "scan" });
+  }
+  if (profile.role === "ADMIN" || perms?.can_view_attendance) {
+    navItems.push({ label: "Attendance Records", href: "/staff/attendance", icon: "attendance" });
+  }
+
+  return (
+    <DashboardShell
+      profile={profile}
+      collegeName={settings?.college_name || "Smart College of Engineering & Technology"}
+      portalLabel="Authorized Staff Portal"
+      navItems={navItems}
+    >
+      {children}
+    </DashboardShell>
+  );
+}

@@ -1,0 +1,30 @@
+import { requireRole } from "@/lib/auth/session";
+import { getCollegeSettings } from "@/lib/data/settings";
+import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
+
+const STUDENT_NAV: NavItem[] = [
+  { label: "Dashboard", href: "/student/dashboard", icon: "dashboard" },
+  { label: "My Profile", href: "/student/profile", icon: "profile" },
+  { label: "My Barcode", href: "/student/my-barcode", icon: "barcodes" },
+  { label: "My Attendance", href: "/student/attendance", icon: "attendance" },
+  { label: "Attendance Register", href: "/student/attendance/register", icon: "register" },
+  { label: "Reports", href: "/student/reports", icon: "reports" },
+];
+
+export default async function StudentLayout({ children }: { children: React.ReactNode }) {
+  const [profile, settings] = await Promise.all([
+    requireRole(["STUDENT"]),
+    getCollegeSettings(),
+  ]);
+
+  return (
+    <DashboardShell
+      profile={profile}
+      collegeName={settings?.college_name || "Smart College of Engineering & Technology"}
+      portalLabel="Student Portal"
+      navItems={STUDENT_NAV}
+    >
+      {children}
+    </DashboardShell>
+  );
+}

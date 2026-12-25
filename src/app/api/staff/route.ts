@@ -1,0 +1,113 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { requireApiRole } from "@/lib/auth/session";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { staffCreateSchema } from "@/lib/validators/schemas";
+
+const staffUpdateSchema = z.object({
+  id: z.string().uuid(),
+  is_active: z.boolean().optional(),
+  staff_permissions: z
+    .object({
+      can_scan: z.boolean(),
+      can_view_attendance: z.boolean(),
+      can_correct_attendance: z.boolean(),
+      can_view_reports: z.boolean(),
+    })
+    .optional(),
+});
+
+export async function GET() {
+  const auth = await requireApiRole(["ADMIN"]);
+  if ("errorResponse" in auth) return auth.errorResponse;
+
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("profiles")
+    .select("*")
+    .in("role", ["STAFF", "ADMIN"])
+    .order("created_at", { ascending: false });
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+  return NextResponse.json({ staff: data ?? [] });
+}
+
+export async function POST(request: Request) {
+  const auth = await requireApiRole(["ADMIN"]);
+  if ("errorResponse" in auth) return auth.errorResponse;
+
+  const body = await request.json().catch(() => null);
+  const parsed = staffCreateSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Validation failed", issues: parsed.error.flatten().fieldErrors },
+      { status: 400 }
+    );
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: created, error: authErr } = await admin.auth.admin.createUser({
+    email: parsed.data.email,
+    password: parsed.data.password,
+    email_confirm: true,
+    user_metadata: {
+      full_name: parsed.data.full_name,
+      role: "STAFF",
+    },
+  });
+
+  if (authErr || !created.user) {
+    return NextResponse.json(
+      { error: authErr?.message || "Failed to create staff login" },
+      { status: 400 }
+    );
+  }
+
+  const { data: profile, error: profErr } = await admin
+    .from("profiles")
+    .insert({
+      id: created.user.id,
+      email: parsed.data.email,
+      full_name: parsed.data.full_name,
+      role: "STAFF",
+      staff_permissions: parsed.data.staff_permissions,
+      is_active: true,
+    })
+    .select("*")
+    .single();
+
+  if (profErr) {
+    await admin.auth.admin.deleteUser(created.user.id);
+    return NextResponse.json({ error: profErr.message }, { status: 500 });
+  }
+
+  return NextResponse.json({ staff: profile }, { status: 201 });
+}
+
+export async function PATCH(request: Request) {
+  const auth = await requireApiRole(["ADMIN"]);
+  if ("errorResponse" in auth) return auth.errorResponse;
+
+  const body = await request.json().catch(() => null);
+  const parsed = staffUpdateSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Invalid update payload" }, { status: 400 });
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data, error } = await admin
+    .from("profiles")
+    .update({
+      ...(parsed.data.is_active !== undefined ? { is_active: parsed.data.is_active } : {}),
+      ...(parsed.data.staff_permissions
+        ? { staff_permissions: parsed.data.staff_permissions }
+        : {}),
+    })
+    .eq("id", parsed.data.id)
+    .eq("role", "STAFF")
+    .select("*")
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 400 });
+  return NextResponse.json({ staff: data });
+}

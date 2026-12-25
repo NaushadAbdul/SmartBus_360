@@ -1,0 +1,113 @@
+import { z } from "zod";
+
+export const STUDENT_ALLOWED_DOMAIN = "@amritasai.org.in";
+
+export const uuidSchema = z.string().uuid("Invalid UUID identifier");
+
+export function sanitizePostgrestTerm(value: string): string {
+  return value.replace(/[,()\\]/g, "").trim();
+}
+
+export function isInstitutionalStudentEmail(email: string): boolean {
+  return email.trim().toLowerCase().endsWith(STUDENT_ALLOWED_DOMAIN);
+}
+
+export const studentCreateSchema = z.object({
+  full_name: z.string().trim().min(2, "Full name is required").max(120),
+  student_id: z
+    .string()
+    .trim()
+    .min(3, "Unique Student ID is required")
+    .max(40)
+    .regex(/^[A-Za-z0-9_-]+$/, "Student ID can only use letters, numbers, - and _"),
+  roll_number: z.string().trim().min(2, "Roll number is required").max(40),
+  email: z
+    .string()
+    .trim()
+    .email("Valid email address is required")
+    .toLowerCase()
+    .refine(
+      (val) => isInstitutionalStudentEmail(val),
+      `Only official ${STUDENT_ALLOWED_DOMAIN} college email addresses are allowed for students`
+    ),
+  phone: z
+    .string()
+    .trim()
+    .min(7, "Phone number is required")
+    .max(20),
+  department_id: z.string().uuid("Valid department is required"),
+  academic_year_id: z.string().uuid("Valid academic year is required"),
+  year: z.coerce.number().int().min(1).max(6),
+  semester: z.coerce.number().int().min(1).max(12),
+  section: z.string().trim().min(1, "Section is required").max(10).toUpperCase(),
+  date_of_birth: z.string().optional().nullable(),
+  admission_year: z.coerce.number().int().min(2000).max(2100),
+  status: z.enum(["ACTIVE", "INACTIVE", "GRADUATED", "SUSPENDED"]).default("ACTIVE"),
+  photo_url: z.string().url().optional().nullable().or(z.literal("")),
+  portal_password: z.string().min(6, "Portal password must be at least 6 characters").optional().or(z.literal("")),
+  send_verification_email: z.boolean().optional().default(false),
+});
+
+export const studentUpdateSchema = studentCreateSchema
+  .omit({ portal_password: true })
+  .partial()
+  .extend({
+    full_name: z.string().trim().min(2).max(120).optional(),
+  });
+
+export const scanAttendanceSchema = z.object({
+  barcode_value: z.string().trim().min(3, "Barcode value is required").max(80),
+  session_id: z.string().uuid("Valid attendance session is required"),
+  scan_source: z.enum(["CAMERA", "MANUAL_BARCODE", "MANUAL_STUDENT_ID"]).default("CAMERA"),
+  lookup_by_student_id: z.boolean().optional().default(false),
+});
+
+export const manualAttendanceSchema = z.object({
+  student_id: z.string().uuid("Valid student UUID is required"),
+  attendance_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be YYYY-MM-DD"),
+  session_id: z.string().uuid("Valid session ID is required"),
+  status: z.enum(["PRESENT", "ABSENT"]),
+  reason: z.string().trim().min(3, "Audit reason is required").max(300),
+});
+
+export const calendarDaySchema = z.object({
+  academic_year_id: z.string().uuid(),
+  calendar_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  day_type: z.enum([
+    "WORKING",
+    "WEEKLY_HOLIDAY",
+    "PUBLIC_HOLIDAY",
+    "COLLEGE_HOLIDAY",
+    "EXAM",
+    "SPECIAL_WORKING",
+  ]),
+  title: z.string().trim().max(120).optional().nullable(),
+  notes: z.string().trim().max(300).optional().nullable(),
+});
+
+export const finalizeDaySchema = z.object({
+  academic_year_id: z.string().uuid(),
+  calendar_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  session_id: z.string().uuid(),
+});
+
+export const staffCreateSchema = z.object({
+  full_name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().toLowerCase(),
+  password: z.string().min(6),
+  staff_permissions: z.object({
+    can_scan: z.boolean(),
+    can_view_attendance: z.boolean(),
+    can_correct_attendance: z.boolean(),
+    can_view_reports: z.boolean(),
+  }),
+});
+
+export const collegeSettingsSchema = z.object({
+  college_name: z.string().trim().min(3).max(160),
+  college_short_name: z.string().trim().min(2).max(20),
+  college_address: z.string().trim().max(240).optional().nullable(),
+  logo_url: z.string().url().optional().nullable().or(z.literal("")),
+  session_mode: z.enum(["SINGLE", "MULTI"]),
+  weekly_holidays: z.array(z.number().int().min(0).max(6)),
+});

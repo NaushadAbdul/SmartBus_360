@@ -1,0 +1,211 @@
+import { NextResponse } from "next/server";
+import { requireApiRole } from "@/lib/auth/session";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { sanitizePostgrestTerm, scanAttendanceSchema } from "@/lib/validators/schemas";
+import { getISTDateString, getISTTimeString } from "@/lib/utils/ist-date";
+import { checkRateLimitAsync } from "@/lib/utils/rate-limit";
+import { tracedApiHandler } from "@/lib/observability/telemetry";
+import { supabaseBreaker } from "@/lib/resilience/circuit-breaker";
+import { executeIdempotent } from "@/lib/resilience/idempotency";
+import { enqueueBackgroundJob } from "@/lib/resilience/job-queue";
+import { cacheInvalidatePrefix } from "@/lib/cache/redis";
+
+export async function POST(request: Request) {
+  return tracedApiHandler("api.attendance.scan", request, async () => {
+    const auth = await requireApiRole(["ADMIN", "STAFF"], "can_scan");
+    if ("errorResponse" in auth) return auth.errorResponse;
+
+    const { profile } = auth;
+    const rl = await checkRateLimitAsync(`scan:${profile.id}`, 90, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "RATE_LIMITED",
+          message: "Too many scan attempts. Please wait a moment before scanning again.",
+        },
+        { status: 429 }
+      );
+    }
+
+    const body = await request.json().catch(() => null);
+    const parsed = scanAttendanceSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          ok: false,
+          code: "INVALID_BARCODE",
+          message: "Invalid scan payload or missing attendance session.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const idempotencyKey = request.headers.get("idempotency-key");
+    const outcome = await executeIdempotent(
+      `scan:${profile.id}`,
+      idempotencyKey,
+      120,
+      async () => {
+        const admin = createSupabaseAdminClient();
+        const attendanceDate = getISTDateString();
+        const serverTimeIST = getISTTimeString();
+        let barcodeValue = parsed.data.barcode_value.trim();
+
+        if (parsed.data.lookup_by_student_id) {
+          const safeLookup = sanitizePostgrestTerm(barcodeValue);
+          const { data: studentLookup } = await supabaseBreaker.execute(async () => {
+            return await admin
+              .from("students")
+              .select("id, barcodes(barcode_value, status)")
+              .or(`student_id.eq.${safeLookup},roll_number.eq.${safeLookup}`)
+              .maybeSingle();
+          }, 8000);
+
+          const activeBc = (
+            studentLookup?.barcodes as
+              | { barcode_value: string; status: string }[]
+              | undefined
+          )?.find((b) => b.status === "ACTIVE");
+
+          if (!studentLookup || !activeBc) {
+            enqueueBackgroundJob("log-scan-not-found", async () => {
+              await admin.from("scan_logs").insert({
+                barcode_value: barcodeValue,
+                session_id: parsed.data.session_id,
+                attendance_date: attendanceDate,
+                scanned_by: profile.id,
+                result: "NOT_FOUND",
+                failure_reason: "Manual Student ID / Roll Number not found",
+                scan_source: parsed.data.scan_source,
+              });
+            });
+
+            return {
+              status: 200,
+              body: {
+                ok: false,
+                code: "NOT_FOUND",
+                message: "Student not found for the entered Student ID or Roll Number.",
+                server_date: attendanceDate,
+                server_time: serverTimeIST,
+              },
+            };
+          }
+
+          barcodeValue = activeBc.barcode_value;
+        }
+
+        const { data: rpcResult, error: rpcError } =
+          await supabaseBreaker.execute(async () => {
+            return await admin.rpc("record_barcode_attendance", {
+              p_barcode_value: barcodeValue,
+              p_session_id: parsed.data.session_id,
+              p_scanned_by: profile.id,
+              p_attendance_date: attendanceDate,
+              p_scan_source: parsed.data.scan_source,
+            });
+          }, 8000);
+
+        if (rpcError) {
+          return {
+            status: 500,
+            body: {
+              ok: false,
+              code: "ERROR",
+              message: rpcError.message || "Failed to process barcode scan.",
+            },
+          };
+        }
+
+        const resultObj = rpcResult as {
+          ok?: boolean;
+          code?: string;
+          message?: string;
+          attendance?: {
+            id: string;
+            attendance_date: string;
+            marked_at: string;
+            status: string;
+            session_name: string;
+          };
+          student?: { id: string };
+        };
+
+        if (
+          resultObj?.code === "DUPLICATE" &&
+          resultObj.attendance?.status === "ABSENT" &&
+          resultObj.attendance?.id &&
+          resultObj.student?.id
+        ) {
+          const nowIso = new Date().toISOString();
+          const { data: updated } = await admin
+            .from("attendance")
+            .update({
+              status: "PRESENT",
+              marked_by: profile.id,
+              marked_at: nowIso,
+              source: "BARCODE_SCAN",
+            })
+            .eq("id", resultObj.attendance.id)
+            .select("id, attendance_date, marked_at, status")
+            .single();
+
+          if (updated) {
+            enqueueBackgroundJob("audit-and-cache-on-upgrade", async () => {
+              await admin.from("attendance_audit_logs").insert({
+                attendance_id: updated.id,
+                student_id: resultObj.student!.id,
+                attendance_date: updated.attendance_date,
+                session_id: parsed.data.session_id,
+                previous_status: "ABSENT",
+                new_status: "PRESENT",
+                changed_by: profile.id,
+                change_reason: "Barcode verified and approved by admin",
+              });
+              await cacheInvalidatePrefix("cache:admin-dashboard");
+              await cacheInvalidatePrefix("cache:reports");
+            });
+
+            return {
+              status: 200,
+              body: {
+                ...resultObj,
+                ok: true,
+                code: "SUCCESS",
+                message: "Attendance marked PRESENT",
+                attendance: {
+                  ...resultObj.attendance,
+                  marked_at: updated.marked_at,
+                  status: "PRESENT",
+                },
+                server_date: attendanceDate,
+                server_time: serverTimeIST,
+              },
+            };
+          }
+        }
+
+        if (resultObj?.ok) {
+          enqueueBackgroundJob("invalidate-cache-on-scan", async () => {
+            await cacheInvalidatePrefix("cache:admin-dashboard");
+            await cacheInvalidatePrefix("cache:reports");
+          });
+        }
+
+        return {
+          status: 200,
+          body: {
+            ...resultObj,
+            server_date: attendanceDate,
+            server_time: serverTimeIST,
+          },
+        };
+      }
+    );
+
+    const res = NextResponse.json(outcome.body, { status: outcome.status });
+    if (outcome.replayed) res.headers.set("X-Idempotent-Replay", "true");
+    return res;
+  });
+}

@@ -1,0 +1,50 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+
+test("Production readiness modules exist and export required primitives", () => {
+  const expectedFiles = [
+    "src/lib/cache/redis.ts",
+    "src/lib/resilience/circuit-breaker.ts",
+    "src/lib/resilience/idempotency.ts",
+    "src/lib/resilience/job-queue.ts",
+    "src/lib/observability/logger.ts",
+    "src/lib/observability/telemetry.ts",
+    "src/hooks/useDebouncedValue.ts",
+    "src/lib/utils/image-webp.ts",
+    "src/app/api/health/route.ts",
+    "src/app/api/metrics/route.ts",
+    "src/components/ui/PortalSkeleton.tsx",
+    "src/components/layout/PageTransition.tsx",
+  ];
+
+  for (const rel of expectedFiles) {
+    assert.ok(fs.existsSync(path.resolve(rel)), `Missing module: ${rel}`);
+  }
+});
+
+test("Photo upload endpoint enforces WebP conversion via sharp", () => {
+  const uploadSrc = fs.readFileSync(
+    path.resolve("src/app/api/upload/photo/route.ts"),
+    "utf8"
+  );
+  assert.ok(uploadSrc.includes("sharp("), "Expected sharp usage in upload route");
+  assert.ok(uploadSrc.includes(".webp("), "Expected .webp() conversion in upload route");
+  assert.ok(
+    uploadSrc.includes('contentType: "image/webp"'),
+    "Expected image/webp content type"
+  );
+});
+
+test("Students, Barcodes, and Attendance APIs support pagination", () => {
+  for (const route of [
+    "src/app/api/students/route.ts",
+    "src/app/api/barcodes/route.ts",
+    "src/app/api/attendance/route.ts",
+  ]) {
+    const content = fs.readFileSync(path.resolve(route), "utf8");
+    assert.ok(content.includes("pagination"), `${route} missing pagination metadata`);
+    assert.ok(content.includes(".range("), `${route} missing .range() pagination`);
+  }
+});
