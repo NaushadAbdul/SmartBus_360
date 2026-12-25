@@ -193,6 +193,44 @@ export async function POST(request: Request) {
           }
         }
 
+        // Handle students who already marked PRESENT today (assign or switch boarded bus)
+        if (
+          parsed.data.bus_id &&
+          resultObj?.code === "DUPLICATE" &&
+          resultObj.attendance?.status === "PRESENT" &&
+          resultObj.attendance?.id
+        ) {
+          const { data: currentRow } = await admin
+            .from("attendance")
+            .select("id, bus_id")
+            .eq("id", resultObj.attendance.id)
+            .maybeSingle();
+
+          if (currentRow && currentRow.bus_id !== parsed.data.bus_id) {
+            await admin
+              .from("attendance")
+              .update({ bus_id: parsed.data.bus_id })
+              .eq("id", currentRow.id);
+
+            enqueueBackgroundJob("invalidate-cache-on-bus-board", async () => {
+              await cacheInvalidatePrefix("cache:admin-dashboard");
+              await cacheInvalidatePrefix("cache:reports");
+            });
+
+            return {
+              status: 200,
+              body: {
+                ...resultObj,
+                ok: true,
+                code: "SUCCESS",
+                message: "Bus boarding updated (Attendance PRESENT)",
+                server_date: attendanceDate,
+                server_time: serverTimeIST,
+              },
+            };
+          }
+        }
+
         // Link approved barcode boarding to selected college bus when provided
         if (parsed.data.bus_id && resultObj?.attendance?.id && resultObj?.code === "SUCCESS") {
           await admin

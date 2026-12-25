@@ -25,6 +25,7 @@ import {
   Trash2,
   Image as ImageIcon,
   ZoomIn,
+  Bus,
 } from "lucide-react";
 import type { AttendanceSession, BusWithRelations } from "@/types/database";
 import { formatISTDateTime } from "@/lib/utils/ist-date";
@@ -293,7 +294,13 @@ export function MobileBarcodeScanner({
   const [scanTab, setScanTab] = useState<"CAMERA" | "UPLOAD">("CAMERA");
   const [selectedSessionId, setSelectedSessionId] = useState(defaultSessionId);
   const [buses, setBuses] = useState<BusWithRelations[]>(initialBuses);
-  const [selectedBusId, setSelectedBusId] = useState<string>("");
+  const [selectedBusId, setSelectedBusId] = useState<string>(() => {
+    if (typeof window !== "undefined") {
+      const saved = window.localStorage.getItem("campusscan_scanner_bus_id") || "";
+      if (saved && initialBuses.some((b) => b.id === saved)) return saved;
+    }
+    return "";
+  });
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string>("");
   const [scanning, setScanning] = useState(false);
@@ -410,6 +417,7 @@ export function MobileBarcodeScanner({
             session_id: selectedSessionId,
             scan_source: scanSource,
             lookup_by_student_id: lookupByStudentId,
+            bus_id: selectedBusId || null,
           }),
         });
 
@@ -445,7 +453,7 @@ export function MobileBarcodeScanner({
         setSubmittingScan(false);
       }
     },
-    [selectedSessionId, todayIST]
+    [selectedBusId, selectedSessionId, todayIST]
   );
 
   const handleImageFile = useCallback(
@@ -497,6 +505,13 @@ export function MobileBarcodeScanner({
     return () => window.removeEventListener("paste", onPaste);
   }, [handleImageFile, releaseCamera]);
 
+  function handleBusSelect(busId: string) {
+    setSelectedBusId(busId);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem("campusscan_scanner_bus_id", busId);
+    }
+  }
+
   /**
    * Step 2: Admin clicks Approve -> commit PRESENT to PostgreSQL & update dashboards/register.
    */
@@ -504,7 +519,7 @@ export function MobileBarcodeScanner({
     if (!pendingApproval) return;
     setApproving(true);
     try {
-      const idemKey = `scan-${pendingApproval.barcode_value}-${pendingApproval.session_id}-${pendingApproval.server_date}`;
+      const idemKey = `scan-${pendingApproval.barcode_value}-${pendingApproval.session_id}-${pendingApproval.server_date}-${selectedBusId || "gate"}`;
       const res = await fetch("/api/attendance/scan", {
         method: "POST",
         headers: {
@@ -521,13 +536,19 @@ export function MobileBarcodeScanner({
       });
       const data = (await res.json()) as ScanApiResponse;
       if (data.code === "SUCCESS" && selectedBusId) {
-        setBuses((prev) =>
-          prev.map((b) =>
-            b.id === selectedBusId
-              ? { ...b, boarded_count: (b.boarded_count ?? 0) + 1 }
-              : b
-          )
-        );
+        const fleetRes = await fetch("/api/buses", { cache: "no-store" }).catch(() => null);
+        if (fleetRes?.ok) {
+          const fleetJson = (await fleetRes.json()) as { buses?: BusWithRelations[] };
+          if (fleetJson.buses) setBuses(fleetJson.buses);
+        } else {
+          setBuses((prev) =>
+            prev.map((b) =>
+              b.id === selectedBusId
+                ? { ...b, boarded_count: (b.boarded_count ?? 0) + 1 }
+                : b
+            )
+          );
+        }
       }
       setLastResult(data);
       setRecentHistory((prev) => [data, ...prev].slice(0, 12));
@@ -961,7 +982,7 @@ export function MobileBarcodeScanner({
           {buses.length > 0 && (
             <select
               value={selectedBusId}
-              onChange={(e) => setSelectedBusId(e.target.value)}
+              onChange={(e) => handleBusSelect(e.target.value)}
               aria-label="Bus boarding assignment"
               className="rounded-xl border border-teal-300 bg-teal-50 px-3.5 py-2.5 text-sm font-semibold text-teal-900"
             >
@@ -1594,6 +1615,33 @@ export function MobileBarcodeScanner({
                   {pendingApproval.server_time} IST
                 </span>
               </div>
+
+              {buses.length > 0 && (
+                <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-3 space-y-1.5">
+                  <label
+                    htmlFor="modal-bus-select"
+                    className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-900"
+                  >
+                    <Bus className="w-3.5 h-3.5 text-teal-700" />
+                    Count Student On Bus
+                  </label>
+                  <select
+                    id="modal-bus-select"
+                    value={selectedBusId}
+                    disabled={approving}
+                    onChange={(e) => handleBusSelect(e.target.value)}
+                    className="w-full rounded-lg border border-teal-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900"
+                  >
+                    <option value="">Campus Gate Only (No Bus Count)</option>
+                    {buses.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.bus_number} — {b.route_name} ({b.boarded_count ?? 0}/
+                        {b.capacity ?? 50})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3 pt-1">
                 <button

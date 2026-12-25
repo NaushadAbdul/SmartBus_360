@@ -124,7 +124,7 @@ export async function POST(request: Request) {
         .maybeSingle(),
       admin
         .from("attendance")
-        .select("id, attendance_date, marked_at, status")
+        .select("id, attendance_date, marked_at, status, bus_id")
         .eq("student_id", barcode.student_id)
         .eq("attendance_date", attendanceDate)
         .eq("session_id", session.id)
@@ -168,6 +168,25 @@ export async function POST(request: Request) {
     }
 
     if (existing && existing.status === "PRESENT") {
+      const requestedBusId = parsed.data.bus_id || null;
+      const existingBusId = (existing as { bus_id?: string | null }).bus_id ?? null;
+
+      if (requestedBusId && existingBusId !== requestedBusId) {
+        return NextResponse.json({
+          ok: true,
+          code: "READY_TO_APPROVE",
+          message:
+            "Student already PRESENT today. Click Approve to record boarding on this bus.",
+          barcode_value: barcode.barcode_value,
+          scan_source: parsed.data.scan_source,
+          session_id: session.id,
+          session_name: session.name,
+          server_date: attendanceDate,
+          server_time: serverTimeIST,
+          student: studentDto,
+        });
+      }
+
       return NextResponse.json({
         ok: false,
         code: "DUPLICATE",
