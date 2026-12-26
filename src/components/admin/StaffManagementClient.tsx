@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { UserCog, UserPlus, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { UserCog, UserPlus, CheckCircle2, AlertCircle, Loader2, Trash2 } from "lucide-react";
 import type { Profile, StaffPermissions } from "@/types/database";
 
 export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[] }) {
@@ -18,6 +18,7 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
     can_broadcast_bus: false,
   });
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -113,6 +114,37 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
       setStaff((prev) =>
         prev.map((p) => (p.id === member.id ? { ...p, is_active: prevActive } : p))
       );
+    }
+  }
+
+  async function handleDeleteMember(member: Profile) {
+    if (
+      !window.confirm(
+        `Delete ${member.role.toLowerCase()} account "${member.full_name}" (${member.email})? This permanently removes their login access.`
+      )
+    ) {
+      return;
+    }
+
+    setError(null);
+    setNotice(null);
+    setDeletingId(member.id);
+
+    try {
+      const res = await fetch(`/api/staff?id=${encodeURIComponent(member.id)}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as { error?: string; deleted?: boolean };
+      if (!res.ok) {
+        setError(json.error || "Failed to delete account");
+        return;
+      }
+      setStaff((prev) => prev.filter((p) => p.id !== member.id));
+      setNotice(`Deleted account for ${member.full_name} (${member.email}).`);
+    } catch {
+      setError("Network error while deleting account.");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -301,6 +333,21 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
                       }`}
                     >
                       {m.is_active ? "Active" : "Disabled"}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={deletingId === m.id}
+                      onClick={() => void handleDeleteMember(m)}
+                      aria-label={`Delete ${m.full_name}`}
+                      title={`Delete ${m.full_name}`}
+                      className="inline-flex items-center gap-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 px-2.5 py-1 text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {deletingId === m.id ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Trash2 className="w-3.5 h-3.5" />
+                      )}
+                      Delete
                     </button>
                   </div>
                 )}

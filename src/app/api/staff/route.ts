@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireApiRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
-import { staffCreateSchema } from "@/lib/validators/schemas";
+import { staffCreateSchema, uuidSchema } from "@/lib/validators/schemas";
 
 const staffUpdateSchema = z.object({
   id: z.string().uuid(),
@@ -123,4 +123,59 @@ export async function PATCH(request: Request) {
 
   if (error) return NextResponse.json({ error: error.message }, { status: 400 });
   return NextResponse.json({ staff: data });
+}
+
+export async function DELETE(request: NextRequest) {
+  const auth = await requireApiRole(["ADMIN"]);
+  if ("errorResponse" in auth) return auth.errorResponse;
+
+  const queryId = request.nextUrl.searchParams.get("id");
+  const body = queryId ? null : await request.json().catch(() => null);
+  const targetId = queryId || (body && typeof body.id === "string" ? body.id : "");
+
+  if (!uuidSchema.safeParse(targetId).success) {
+    return NextResponse.json({ error: "Valid user ID is required" }, { status: 400 });
+  }
+
+  if (targetId === auth.profile.id) {
+    return NextResponse.json(
+      { error: "You cannot delete your own active administrator account." },
+      { status: 400 }
+    );
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: targetProfile } = await admin
+    .from("profiles")
+    .select("id, role, email")
+    .eq("id", targetId)
+    .maybeSingle();
+
+  if (!targetProfile) {
+    return NextResponse.json({ error: "Account not found" }, { status: 404 });
+  }
+
+  if (targetProfile.role === "ADMIN") {
+    return NextResponse.json(
+      { error: "Administrator accounts cannot be deleted from this screen." },
+      { status: 403 }
+    );
+  }
+
+  if (targetProfile.role !== "STAFF" && targetProfile.role !== "DRIVER") {
+    return NextResponse.json(
+      { error: "Only STAFF or DRIVER accounts can be removed here." },
+      { status: 400 }
+    );
+  }
+
+  const { error: delAuthErr } = await admin.auth.admin.deleteUser(targetId);
+  if (delAuthErr && !/not found/i.test(delAuthErr.message)) {
+    return NextResponse.json({ error: delAuthErr.message }, { status: 500 });
+  }
+
+  // Ensure profile row is removed even if auth user was previously orphaned
+  await admin.from("profiles").delete().eq("id", targetId);
+
+  return NextResponse.json({ deleted: true, id: targetId });
 }
