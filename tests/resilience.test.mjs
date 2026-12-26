@@ -102,6 +102,15 @@ test("Bus GPS tracking migration, APIs, and pages are wired with RLS and auth", 
   );
   assert.ok(fs.existsSync(path.resolve("supabase/migrations/006_driver_role.sql")));
   assert.ok(fs.existsSync(path.resolve("src/app/admin/buses/page.tsx")));
+  const adminDashSrc = fs.readFileSync(
+    path.resolve("src/components/admin/AdminDashboardClient.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    adminDashSrc.includes("AdminDashboardBusesCard"),
+    "Admin dashboard must include the live bus tracker panel"
+  );
+  assert.ok(fs.existsSync(path.resolve("src/components/bus/AdminDashboardBusesCard.tsx")));
   const nextCfg = fs.readFileSync(path.resolve("next.config.ts"), "utf8");
   assert.ok(
     nextCfg.includes("geolocation=(self)"),

@@ -22,16 +22,24 @@ import {
   Sunset,
 } from "lucide-react";
 import type { AdminDashboardMetrics } from "@/lib/data/admin-dashboard";
-import type { CollegeSettings } from "@/types/database";
+import type { BusWithRelations, CollegeSettings } from "@/types/database";
 import { formatISTDateTime } from "@/lib/utils/ist-date";
 import { evaluateBarcodeWindowStatus } from "@/lib/utils/barcode-schedule";
+import { AdminDashboardBusesCard } from "@/components/bus/AdminDashboardBusesCard";
 
 interface Props {
   initialMetrics: AdminDashboardMetrics;
   initialSettings?: CollegeSettings | null;
+  busSchemaReady?: boolean;
+  initialBuses?: BusWithRelations[];
 }
 
-export function AdminDashboardClient({ initialMetrics, initialSettings = null }: Props) {
+export function AdminDashboardClient({
+  initialMetrics,
+  initialSettings = null,
+  busSchemaReady = false,
+  initialBuses = [],
+}: Props) {
   const [selectedDept, setSelectedDept] = useState<string>("ALL");
 
   // Barcode activation schedule & status controls
@@ -659,6 +667,12 @@ export function AdminDashboardClient({ initialMetrics, initialSettings = null }:
           </div>
         </div>
       </div>
+
+      {/* Live Campus Bus Tracker & Seat Availability */}
+      <AdminDashboardBusesCard
+        initialSchemaReady={busSchemaReady}
+        initialBuses={initialBuses}
+      />
     </div>
   );
 }
