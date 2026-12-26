@@ -114,11 +114,22 @@ export function StudentBusTrackerClient({
   const [nowTick, setNowTick] = useState(() => Date.now());
   const watchRef = useRef<number | null>(null);
   const alertFiredKeyRef = useRef<string | null>(null);
+  const userPickedBusRef = useRef(false);
 
   const filteredBuses = useMemo(() => {
-    if (corridorFilter === "ALL") return buses;
-    const term = corridorFilter.toLowerCase();
-    return buses.filter((b) => b.route_name.toLowerCase().includes(term));
+    const list =
+      corridorFilter === "ALL"
+        ? buses
+        : buses.filter((b) =>
+            b.route_name.toLowerCase().includes(corridorFilter.toLowerCase())
+          );
+
+    return [...list].sort((a, b) => {
+      const aLive = a.trip_status === "ON_ROUTE" ? 1 : 0;
+      const bLive = b.trip_status === "ON_ROUTE" ? 1 : 0;
+      if (bLive !== aLive) return bLive - aLive;
+      return a.bus_number.localeCompare(b.bus_number);
+    });
   }, [buses, corridorFilter]);
 
   const selectedBus = useMemo(
@@ -146,9 +157,13 @@ export function StudentBusTrackerClient({
       };
       setSchemaReady(data.schemaReady);
       setBuses(data.buses);
-      setSelectedBusId((prev) =>
-        data.buses.some((b) => b.id === prev) ? prev : data.buses[0]?.id ?? ""
-      );
+      setSelectedBusId((prev) => {
+        if (userPickedBusRef.current && data.buses.some((b) => b.id === prev)) {
+          return prev;
+        }
+        const liveBus = data.buses.find((b) => b.trip_status === "ON_ROUTE");
+        return liveBus?.id ?? (data.buses.some((b) => b.id === prev) ? prev : data.buses[0]?.id ?? "");
+      });
     } finally {
       setRefreshing(false);
     }
@@ -172,11 +187,14 @@ export function StudentBusTrackerClient({
               bus.id === row.bus_id ? { ...bus, live_location: row } : bus
             )
           );
+          if (!userPickedBusRef.current) {
+            setSelectedBusId(row.bus_id);
+          }
         }
       )
       .on(
         "postgres_changes",
-        { event: "UPDATE", schema: "public", table: "buses" },
+        { event: "*", schema: "public", table: "buses" },
         (payload) => {
           const row = payload.new as {
             id?: string;
@@ -188,8 +206,12 @@ export function StudentBusTrackerClient({
             is_active?: boolean;
           };
           if (!row?.id) return;
-          setBuses((prev) =>
-            prev.map((bus) =>
+          setBuses((prev) => {
+            if (!prev.some((b) => b.id === row.id)) {
+              void refreshFleet();
+              return prev;
+            }
+            return prev.map((bus) =>
               bus.id === row.id
                 ? {
                     ...bus,
@@ -202,8 +224,11 @@ export function StudentBusTrackerClient({
                     is_active: row.is_active ?? bus.is_active,
                   }
                 : bus
-            )
-          );
+            );
+          });
+          if (row.trip_status === "ON_ROUTE" && !userPickedBusRef.current) {
+            setSelectedBusId(row.id);
+          }
         }
       )
       .on(
@@ -217,7 +242,7 @@ export function StudentBusTrackerClient({
 
     const fallbackPoll = window.setInterval(() => {
       void refreshFleet();
-    }, 15000);
+    }, 8000);
 
     return () => {
       void supabase.removeChannel(channel);
@@ -445,6 +470,7 @@ export function StudentBusTrackerClient({
                       key={bus.id}
                       type="button"
                       onClick={() => {
+                        userPickedBusRef.current = true;
                         setShowAllBuses(false);
                         setSelectedBusId(bus.id);
                         setSelectedStopId("");
@@ -579,6 +605,7 @@ export function StudentBusTrackerClient({
                       key={bus.id}
                       type="button"
                       onClick={() => {
+                        userPickedBusRef.current = true;
                         setShowAllBuses(false);
                         setSelectedBusId(bus.id);
                       }}

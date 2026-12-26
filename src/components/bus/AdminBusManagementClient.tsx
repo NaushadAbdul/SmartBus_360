@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
 import { CAMPUS_BUS_CORRIDORS, COLLEGE_CAMPUS } from "@/lib/utils/geo";
 import {
@@ -16,8 +17,9 @@ import {
   Loader2,
   Radio,
   Users,
+  RefreshCw,
 } from "lucide-react";
-import type { BusLiveLocation, BusWithRelations, Profile } from "@/types/database";
+import type { BusLiveLocation, BusTripStatus, BusWithRelations, Profile } from "@/types/database";
 
 interface StopDraft {
   stop_name: string;
@@ -72,7 +74,103 @@ export function AdminBusManagementClient({
   const [notice, setNotice] = useState<string | null>(null);
   const [copiedKeyId, setCopiedKeyId] = useState<string | null>(null);
   const [simulatingBusId, setSimulatingBusId] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
   const simTimerRef = useRef<number | null>(null);
+
+  const sortedBuses = useMemo(() => {
+    return [...buses].sort((a, b) => {
+      const aLive = a.trip_status === "ON_ROUTE" ? 1 : 0;
+      const bLive = b.trip_status === "ON_ROUTE" ? 1 : 0;
+      if (bLive !== aLive) return bLive - aLive;
+      return a.bus_number.localeCompare(b.bus_number);
+    });
+  }, [buses]);
+
+  const refreshFleet = useCallback(async () => {
+    setRefreshing(true);
+    try {
+      const res = await fetch("/api/buses", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = (await res.json()) as { buses?: BusWithRelations[] };
+      if (data.buses) setBuses(data.buses);
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!initialSchemaReady) return;
+    const supabase = createSupabaseBrowserClient();
+
+    const channel = supabase
+      .channel("admin-bus-live-feed")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "bus_live_locations" },
+        (payload) => {
+          const row = payload.new as BusLiveLocation | undefined;
+          if (!row?.bus_id) return;
+          setBuses((prev) =>
+            prev.map((bus) =>
+              bus.id === row.bus_id ? { ...bus, live_location: row } : bus
+            )
+          );
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "buses" },
+        (payload) => {
+          const row = payload.new as {
+            id?: string;
+            trip_status?: BusTripStatus;
+            driver_phone?: string | null;
+            route_name?: string;
+            start_lat?: number | null;
+            start_lng?: number | null;
+            is_active?: boolean;
+          };
+          if (!row?.id) return;
+          setBuses((prev) => {
+            if (!prev.some((b) => b.id === row.id)) {
+              void refreshFleet();
+              return prev;
+            }
+            return prev.map((bus) =>
+              bus.id === row.id
+                ? {
+                    ...bus,
+                    trip_status: row.trip_status ?? bus.trip_status,
+                    driver_phone:
+                      row.driver_phone !== undefined ? row.driver_phone : bus.driver_phone,
+                    route_name: row.route_name ?? bus.route_name,
+                    start_lat: row.start_lat !== undefined ? row.start_lat : bus.start_lat,
+                    start_lng: row.start_lng !== undefined ? row.start_lng : bus.start_lng,
+                    is_active: row.is_active ?? bus.is_active,
+                  }
+                : bus
+            );
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "attendance" },
+        () => {
+          void refreshFleet();
+        }
+      )
+      .subscribe();
+
+    const fallbackPoll = window.setInterval(() => {
+      void refreshFleet();
+    }, 10000);
+
+    return () => {
+      void supabase.removeChannel(channel);
+      window.clearInterval(fallbackPoll);
+    };
+  }, [initialSchemaReady, refreshFleet]);
 
   useEffect(() => {
     return () => {
@@ -315,14 +413,25 @@ export function AdminBusManagementClient({
       <div className="space-y-2">
         <div className="flex items-center justify-between flex-wrap gap-2">
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
-            Live Campus Fleet Map (Click map to optionally add stop coordinates)
+            Live Campus Fleet Map (Real-Time Sync • Click map to add stop coordinates)
           </p>
-          {simulatingBusId && (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 text-teal-800 px-3 py-1 text-xs font-bold">
-              <Radio className="w-3.5 h-3.5 animate-pulse" />
-              Test Simulation Running
-            </span>
-          )}
+          <div className="flex items-center gap-2">
+            {simulatingBusId && (
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-100 text-teal-800 px-3 py-1 text-xs font-bold">
+                <Radio className="w-3.5 h-3.5 animate-pulse" />
+                Test Simulation Running
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => void refreshFleet()}
+              disabled={refreshing}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`} />
+              Sync
+            </button>
+          </div>
         </div>
         <LeafletBusMap
           buses={buses}
@@ -561,7 +670,7 @@ export function AdminBusManagementClient({
             </div>
           ) : (
             <div className="divide-y divide-slate-100 max-h-[640px] overflow-y-auto">
-              {buses.map((bus) => {
+              {sortedBuses.map((bus) => {
                 const isSimulating = simulatingBusId === bus.id;
                 const cap = bus.capacity ?? 50;
                 const boarded = bus.boarded_count ?? 0;

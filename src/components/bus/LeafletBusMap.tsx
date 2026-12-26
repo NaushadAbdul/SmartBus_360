@@ -36,6 +36,7 @@ export function LeafletBusMap({
   const layerGroupRef = useRef<import("leaflet").LayerGroup | null>(null);
   const leafletRef = useRef<typeof import("leaflet") | null>(null);
   const hasFittedRef = useRef(false);
+  const lastLiveSigRef = useRef("");
   const onMapClickRef = useRef(onMapClick);
   const onSelectBusRef = useRef(onSelectBus);
 
@@ -120,6 +121,17 @@ export function LeafletBusMap({
       focusSelected && selectedBusId
         ? buses.filter((b) => b.id === selectedBusId)
         : buses;
+
+    // Re-fit bounds automatically whenever a bus transitions from offline -> live GPS
+    const liveSig = visibleBuses
+      .filter((b) => Boolean(b.live_location))
+      .map((b) => b.id)
+      .sort()
+      .join(",");
+    if (liveSig && liveSig !== lastLiveSigRef.current) {
+      hasFittedRef.current = false;
+    }
+    lastLiveSigRef.current = liveSig;
 
     for (const bus of visibleBuses) {
       const sortedStops = [...(bus.stops ?? [])].sort(
