@@ -286,6 +286,9 @@ export function DriverGpsBroadcasterClient({
       (geoErr) => {
         setError(`GPS Error: ${geoErr.message}`);
         setStartingGps(false);
+        if (geoErr.code === 1) {
+          void stopBroadcastOnly();
+        }
       },
       {
         enableHighAccuracy: true,

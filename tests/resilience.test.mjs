@@ -102,4 +102,13 @@ test("Bus GPS tracking migration, APIs, and pages are wired with RLS and auth", 
   );
   assert.ok(fs.existsSync(path.resolve("supabase/migrations/006_driver_role.sql")));
   assert.ok(fs.existsSync(path.resolve("src/app/admin/buses/page.tsx")));
+  const nextCfg = fs.readFileSync(path.resolve("next.config.ts"), "utf8");
+  assert.ok(
+    nextCfg.includes("geolocation=(self)"),
+    "next.config.ts Permissions-Policy must allow geolocation=(self)"
+  );
+  assert.ok(
+    nextCfg.includes("camera=(self)"),
+    "next.config.ts Permissions-Policy must allow camera=(self)"
+  );
 });
