@@ -9,6 +9,9 @@ import {
   FileSpreadsheet,
   Printer,
   RefreshCw,
+  Sun,
+  Sunset,
+  Layers,
 } from "lucide-react";
 import type { CollegeAttendanceRegisterData } from "@/lib/attendance/register-engine";
 import type { AcademicYear, AttendanceSession } from "@/types/database";
@@ -31,6 +34,7 @@ interface Props {
   initialRegister: CollegeAttendanceRegisterData;
   academicYears: AcademicYear[];
   sessions: AttendanceSession[];
+  initialSessionId?: string;
   apiEndpoint?: string;
 }
 
@@ -40,8 +44,26 @@ export function CollegeAttendanceRegister({
   initialRegister,
   academicYears,
   sessions,
+  initialSessionId,
   apiEndpoint = "/api/register",
 }: Props) {
+  const morningSession = useMemo(
+    () =>
+      sessions.find((s) => s.code.toUpperCase() === "MORNING") ??
+      sessions.find((s) => /morning/i.test(s.name)) ??
+      null,
+    [sessions]
+  );
+
+  const eveningSession = useMemo(
+    () =>
+      sessions.find((s) => s.code.toUpperCase() === "EVENING") ??
+      sessions.find((s) => s.code.toUpperCase() === "AFTERNOON") ??
+      sessions.find((s) => /evening|afternoon/i.test(s.name)) ??
+      null,
+    [sessions]
+  );
+
   const [register, setRegister] = useState<CollegeAttendanceRegisterData>(initialRegister);
   const [selectedAcademicYearId, setSelectedAcademicYearId] = useState<string>(
     academicYears.find((y) => y.label === initialRegister.academicYearLabel)?.id ??
@@ -49,10 +71,46 @@ export function CollegeAttendanceRegister({
       ""
   );
   const [calendarYear, setCalendarYear] = useState<number>(initialRegister.calendarYear);
-  const [selectedSessionId, setSelectedSessionId] = useState<string>("ALL");
+  const [selectedSessionId, setSelectedSessionId] = useState<string>(
+    initialSessionId ?? morningSession?.id ?? "ALL"
+  );
   const [viewMode, setViewMode] = useState<"ANNUAL" | "MONTHLY">("ANNUAL");
   const [selectedMonthIdx, setSelectedMonthIdx] = useState<number>(new Date().getMonth());
   const [loading, setLoading] = useState(false);
+
+  const activeSheetMeta = useMemo(() => {
+    if (morningSession && selectedSessionId === morningSession.id) {
+      return {
+        kind: "MORNING" as const,
+        bannerTitle: "MORNING ATTENDANCE REGISTER",
+        sheetLabel: morningSession.name,
+        filePrefix: "Morning_Attendance_Register",
+      };
+    }
+    if (eveningSession && selectedSessionId === eveningSession.id) {
+      return {
+        kind: "EVENING" as const,
+        bannerTitle: "EVENING ATTENDANCE REGISTER",
+        sheetLabel: eveningSession.name,
+        filePrefix: "Evening_Attendance_Register",
+      };
+    }
+    if (selectedSessionId !== "ALL") {
+      const custom = sessions.find((s) => s.id === selectedSessionId);
+      return {
+        kind: "CUSTOM" as const,
+        bannerTitle: `${(custom?.name || "SESSION").toUpperCase()} ATTENDANCE REGISTER`,
+        sheetLabel: custom?.name || "Selected Session",
+        filePrefix: "Session_Attendance_Register",
+      };
+    }
+    return {
+      kind: "COMBINED" as const,
+      bannerTitle: "COLLEGE ATTENDANCE REGISTER",
+      sheetLabel: "All Sessions (Combined)",
+      filePrefix: "Attendance_Register",
+    };
+  }, [eveningSession, morningSession, selectedSessionId, sessions]);
 
   const visibleMonths = useMemo(() => {
     if (viewMode === "ANNUAL") return register.months;
@@ -104,7 +162,7 @@ export function CollegeAttendanceRegister({
     const ws = wb.addWorksheet("Attendance Register");
 
     ws.mergeCells("A1:AI1");
-    ws.getCell("A1").value = `${collegeName} — COLLEGE ATTENDANCE REGISTER (${register.calendarYear})`;
+    ws.getCell("A1").value = `${collegeName} — ${activeSheetMeta.bannerTitle} (${register.calendarYear})`;
     ws.getCell("A1").font = { bold: true, size: 14, color: { argb: "FF1B2A4A" } };
 
     ws.mergeCells("A2:R2");
@@ -193,7 +251,7 @@ export function CollegeAttendanceRegister({
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `Attendance_Register_${student.roll_number}_${register.calendarYear}.xlsx`;
+    a.download = `${activeSheetMeta.filePrefix}_${student.roll_number}_${register.calendarYear}.xlsx`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -207,10 +265,14 @@ export function CollegeAttendanceRegister({
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(13);
-    doc.text("COLLEGE ATTENDANCE REGISTER", 14, 19);
+    doc.text(activeSheetMeta.bannerTitle, 14, 19);
     doc.setFontSize(8.5);
     doc.setFont("helvetica", "normal");
-    doc.text(`${collegeName} • Year ${register.calendarYear}`, 14, 24);
+    doc.text(
+      `${collegeName} • ${activeSheetMeta.sheetLabel} • Year ${register.calendarYear}`,
+      14,
+      24
+    );
 
     // Student info block
     doc.setTextColor(15, 23, 42);
@@ -306,11 +368,58 @@ export function CollegeAttendanceRegister({
       align: "right",
     });
 
-    doc.save(`Attendance_Register_${student.roll_number}_${register.calendarYear}.pdf`);
+    doc.save(`${activeSheetMeta.filePrefix}_${student.roll_number}_${register.calendarYear}.pdf`);
+  }
+
+  function selectRegisterSheet(sid: string) {
+    setSelectedSessionId(sid);
+    void refreshRegister(selectedAcademicYearId, calendarYear, sid);
   }
 
   return (
     <div className="space-y-5">
+      {/* Separate Morning & Evening Register Sheet Switcher (hidden during print) */}
+      <div className="bg-white rounded-2xl border border-slate-200 p-2 flex flex-wrap items-center gap-2 no-print shadow-xs">
+        <button
+          type="button"
+          disabled={!morningSession}
+          onClick={() => morningSession && selectRegisterSheet(morningSession.id)}
+          className={`flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+            activeSheetMeta.kind === "MORNING"
+              ? "bg-[#1b2a4a] text-white shadow-xs"
+              : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+          }`}
+        >
+          <Sun className="w-4 h-4 text-amber-400 shrink-0" />
+          Morning Attendance Register
+        </button>
+        <button
+          type="button"
+          disabled={!eveningSession}
+          onClick={() => eveningSession && selectRegisterSheet(eveningSession.id)}
+          className={`flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs sm:text-sm font-bold transition-colors cursor-pointer disabled:opacity-50 ${
+            activeSheetMeta.kind === "EVENING"
+              ? "bg-[#1b2a4a] text-white shadow-xs"
+              : "bg-slate-50 text-slate-700 hover:bg-slate-100"
+          }`}
+        >
+          <Sunset className="w-4 h-4 text-orange-400 shrink-0" />
+          Evening Attendance Register
+        </button>
+        <button
+          type="button"
+          onClick={() => selectRegisterSheet("ALL")}
+          className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2.5 text-xs font-semibold transition-colors cursor-pointer ${
+            activeSheetMeta.kind === "COMBINED"
+              ? "bg-teal-700 text-white shadow-xs"
+              : "bg-slate-50 text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <Layers className="w-3.5 h-3.5 shrink-0" />
+          Combined
+        </button>
+      </div>
+
       {/* Toolbar Controls (hidden during print) */}
       <div className="bg-white rounded-2xl border border-slate-200 p-4 flex flex-wrap items-center justify-between gap-3 no-print">
         <div className="flex flex-wrap items-center gap-2.5">
@@ -453,11 +562,11 @@ export function CollegeAttendanceRegister({
         <div className="flex items-start justify-between gap-4 pb-4 border-b border-slate-300">
           <div className="space-y-1">
             <p className="text-xs font-semibold tracking-wide text-[#9a5c47]">
-              College Record &amp; Planner • {collegeName}
+              College Record &amp; Planner • {collegeName} • {activeSheetMeta.sheetLabel}
             </p>
             <div className="inline-block bg-[#1b2a4a] text-white px-4 py-2 rounded-lg print:rounded-xs">
               <h2 className="font-display font-extrabold text-xl sm:text-2xl tracking-wide leading-tight">
-                COLLEGE ATTENDANCE REGISTER
+                {activeSheetMeta.bannerTitle}
               </h2>
             </div>
           </div>

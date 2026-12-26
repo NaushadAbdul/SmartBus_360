@@ -28,6 +28,14 @@ export function StudentDashboardBusesCard({
         "postgres_changes",
         { event: "*", schema: "public", table: "bus_live_locations" },
         (payload) => {
+          if (payload.eventType === "DELETE") {
+            const oldRow = payload.old as { bus_id?: string } | undefined;
+            if (!oldRow?.bus_id) return;
+            setBuses((prev) =>
+              prev.map((b) => (b.id === oldRow.bus_id ? { ...b, live_location: null } : b))
+            );
+            return;
+          }
           const row = payload.new as BusLiveLocation | undefined;
           if (!row?.bus_id) return;
           setBuses((prev) =>
@@ -51,17 +59,20 @@ export function StudentDashboardBusesCard({
               void refreshFleet();
               return prev;
             }
-            return prev.map((b) =>
-              b.id === row.id
-                ? {
-                    ...b,
-                    trip_status: row.trip_status ?? b.trip_status,
-                    driver_phone:
-                      row.driver_phone !== undefined ? row.driver_phone : b.driver_phone,
-                    route_name: row.route_name ?? b.route_name,
-                  }
-                : b
-            );
+            return prev.map((b) => {
+              if (b.id !== row.id) return b;
+              const nextStatus = row.trip_status ?? b.trip_status;
+              const stopped = nextStatus !== "ON_ROUTE";
+              return {
+                ...b,
+                trip_status: nextStatus,
+                driver_phone:
+                  row.driver_phone !== undefined ? row.driver_phone : b.driver_phone,
+                route_name: row.route_name ?? b.route_name,
+                live_location: stopped ? null : b.live_location,
+                boarded_count: stopped ? 0 : b.boarded_count,
+              };
+            });
           });
         }
       )

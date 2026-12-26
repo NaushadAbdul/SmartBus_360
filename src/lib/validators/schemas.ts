@@ -106,6 +106,17 @@ export const staffCreateSchema = z.object({
   }),
 });
 
+const hhmmRegex = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+export const barcodeScheduleSchema = z.object({
+  barcode_schedule_enabled: z.boolean().default(true),
+  barcode_force_active: z.boolean().nullable().default(null),
+  morning_start_time: z.string().regex(hhmmRegex, "Use HH:MM (24h) format"),
+  morning_end_time: z.string().regex(hhmmRegex, "Use HH:MM (24h) format"),
+  evening_start_time: z.string().regex(hhmmRegex, "Use HH:MM (24h) format"),
+  evening_end_time: z.string().regex(hhmmRegex, "Use HH:MM (24h) format"),
+});
+
 export const collegeSettingsSchema = z.object({
   college_name: z.string().trim().min(3).max(160),
   college_short_name: z.string().trim().min(2).max(20),
@@ -121,6 +132,12 @@ export const collegeSettingsSchema = z.object({
     .nullable(),
   session_mode: z.enum(["SINGLE", "MULTI"]),
   weekly_holidays: z.array(z.number().int().min(0).max(6)),
+  barcode_schedule_enabled: z.boolean().optional(),
+  barcode_force_active: z.boolean().nullable().optional(),
+  morning_start_time: z.string().regex(hhmmRegex).optional(),
+  morning_end_time: z.string().regex(hhmmRegex).optional(),
+  evening_start_time: z.string().regex(hhmmRegex).optional(),
+  evening_end_time: z.string().regex(hhmmRegex).optional(),
 });
 
 export const busStopInputSchema = z.object({

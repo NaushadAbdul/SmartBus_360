@@ -30,7 +30,7 @@ export async function getBusFleet(options?: {
 
   const admin = createSupabaseAdminClient();
   const baseCols =
-    "id, bus_number, bus_code, route_name, vehicle_reg_no, driver_name, driver_phone, driver_profile_id, capacity, start_lat, start_lng, trip_status, is_active, created_at, updated_at";
+    "id, bus_number, bus_code, route_name, vehicle_reg_no, driver_name, driver_phone, driver_profile_id, capacity, start_lat, start_lng, trip_started_at, trip_status, is_active, created_at, updated_at";
   const selectCols = options?.includeDeviceKey ? `${baseCols}, device_key` : baseCols;
 
   let busQuery = admin.from("buses").select(selectCols).order("bus_number", { ascending: true });
@@ -41,23 +41,36 @@ export async function getBusFleet(options?: {
   const todayMidnightUtcIso = getISTMidnightUtcIso(todayIST);
   const todayMidnightMs = new Date(todayMidnightUtcIso).getTime();
 
-  const [busRes, { data: stopRows }, { data: locRows }, attendanceRes] =
+  const [busRes, { data: stopRows }, { data: locRows }, primaryAttendanceRes] =
     await Promise.all([
       busQuery,
       admin.from("bus_stops").select("*").order("stop_order", { ascending: true }),
       admin.from("bus_live_locations").select("*"),
       admin
         .from("attendance")
-        .select("bus_id, student_id")
+        .select("bus_id, student_id, marked_at, bus_boarded_at")
         .eq("attendance_date", todayIST)
         .eq("status", "PRESENT")
         .not("bus_id", "is", null),
     ]);
 
+  let attendanceRes = primaryAttendanceRes;
+  if (
+    attendanceRes.error &&
+    /column .* does not exist/i.test(attendanceRes.error.message || "")
+  ) {
+    attendanceRes = (await admin
+      .from("attendance")
+      .select("bus_id, student_id, marked_at")
+      .eq("attendance_date", todayIST)
+      .eq("status", "PRESENT")
+      .not("bus_id", "is", null)) as typeof primaryAttendanceRes;
+  }
+
   let busRows = busRes.data;
   const busErr = busRes.error;
 
-  // Fallback gracefully if migration 005 columns (bus_code, capacity, start_lat) aren't added yet
+  // Fallback gracefully if migration 005/007 columns (bus_code, capacity, start_lat, trip_started_at) aren't added yet
   if (busErr && /column .* does not exist/i.test(busErr.message || "")) {
     const legacyCols = options?.includeDeviceKey
       ? "id, bus_number, route_name, vehicle_reg_no, driver_name, driver_phone, driver_profile_id, device_key, trip_status, is_active, created_at, updated_at"
@@ -127,11 +140,36 @@ export async function getBusFleet(options?: {
 
   const staleSet = new Set(idsToReset);
 
-  // Count distinct PRESENT students boarded on each bus for todayIST (resets to 0 at 00:00 IST)
+  // Build trip_started_at lookup for active ON_ROUTE buses only.
+  // When a driver stops the live trip (trip_status !== "ON_ROUTE"), live onboard count resets to 0 / capacity immediately.
+  const activeTripStartMsByBus = new Map<string, number | null>();
+  for (const b of typedBuses) {
+    if (staleSet.has(b.id) || b.trip_status !== "ON_ROUTE") continue;
+    const startMs = b.trip_started_at ? new Date(b.trip_started_at).getTime() : null;
+    activeTripStartMsByBus.set(
+      b.id,
+      startMs !== null && !Number.isNaN(startMs) ? startMs : null
+    );
+  }
+
+  // Count distinct PRESENT students boarded during the bus's currently active trip
   const boardedSets = new Map<string, Set<string>>();
   if (!attendanceRes.error && attendanceRes.data) {
-    for (const row of attendanceRes.data as { bus_id: string | null; student_id: string }[]) {
-      if (!row.bus_id) continue;
+    for (const row of attendanceRes.data as {
+      bus_id: string | null;
+      student_id: string;
+      marked_at?: string | null;
+      bus_boarded_at?: string | null;
+    }[]) {
+      if (!row.bus_id || !activeTripStartMsByBus.has(row.bus_id)) continue;
+      const tripStartMs = activeTripStartMsByBus.get(row.bus_id) ?? null;
+      if (tripStartMs !== null) {
+        const boardTs = row.bus_boarded_at || row.marked_at;
+        const boardMs = boardTs ? new Date(boardTs).getTime() : NaN;
+        if (!Number.isNaN(boardMs) && boardMs < tripStartMs) {
+          continue;
+        }
+      }
       let set = boardedSets.get(row.bus_id);
       if (!set) {
         set = new Set<string>();
@@ -143,15 +181,18 @@ export async function getBusFleet(options?: {
 
   const merged: BusWithRelations[] = typedBuses.map((b) => {
     const wasStale = staleSet.has(b.id);
+    const effectiveStatus = wasStale ? "IDLE" : b.trip_status;
     return {
       ...b,
-      trip_status: wasStale ? "IDLE" : b.trip_status,
+      trip_status: effectiveStatus,
       start_lat: wasStale ? null : b.start_lat,
       start_lng: wasStale ? null : b.start_lng,
+      trip_started_at: effectiveStatus === "ON_ROUTE" ? b.trip_started_at ?? null : null,
       capacity: b.capacity ?? 50,
       stops: stopsByBus.get(b.id) ?? [],
-      live_location: locByBus.get(b.id) ?? null,
-      boarded_count: boardedSets.get(b.id)?.size ?? 0,
+      live_location: effectiveStatus === "ON_ROUTE" ? (locByBus.get(b.id) ?? null) : null,
+      boarded_count:
+        effectiveStatus === "ON_ROUTE" ? (boardedSets.get(b.id)?.size ?? 0) : 0,
     };
   });
 

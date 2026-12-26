@@ -12,7 +12,10 @@ import type {
   Student,
 } from "@/types/database";
 
-export async function getStudentPortalContext(userId: string) {
+export async function getStudentPortalContext(
+  userId: string,
+  sessionId?: string | null
+) {
   const supabase = await createSupabaseServerClient();
 
   const [{ data: student }, academicYears, sessions, collegeSettings] = await Promise.all([
@@ -61,6 +64,7 @@ export async function getStudentPortalContext(userId: string) {
     attendanceRecords: (attendanceRecords ?? []) as AttendanceRecord[],
     calendarDays: (calendarDays ?? []) as AcademicCalendarDay[],
     weeklyHolidays: collegeSettings?.weekly_holidays ?? [0],
+    sessionIdFilter: sessionId || null,
   });
 
   const typedStudent = student as Student;

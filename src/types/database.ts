@@ -163,6 +163,12 @@ export interface CollegeSettings {
   timezone: string;
   session_mode: "SINGLE" | "MULTI";
   weekly_holidays: number[];
+  barcode_schedule_enabled?: boolean;
+  barcode_force_active?: boolean | null;
+  morning_start_time?: string;
+  morning_end_time?: string;
+  evening_start_time?: string;
+  evening_end_time?: string;
   updated_at: string;
 }
 
@@ -203,6 +209,7 @@ export interface Bus {
   capacity?: number;
   start_lat?: number | null;
   start_lng?: number | null;
+  trip_started_at?: string | null;
   device_key?: string;
   trip_status: BusTripStatus;
   is_active: boolean;

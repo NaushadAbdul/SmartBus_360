@@ -14,6 +14,32 @@ const stopTripSchema = z.object({
   trip_status: z.enum(["IDLE", "REACHED", "MAINTENANCE"]).default("REACHED"),
 });
 
+async function selectBusRow(
+  admin: ReturnType<typeof createSupabaseAdminClient>,
+  column: "id" | "or",
+  value: string
+) {
+  const fullCols =
+    "id, bus_number, is_active, driver_profile_id, trip_status, capacity, trip_started_at";
+  const baseQuery = admin.from("buses").select(fullCols);
+  const res =
+    column === "id"
+      ? await baseQuery.eq("id", value).maybeSingle()
+      : await baseQuery.or(value).maybeSingle();
+
+  if (res.error && /column .* does not exist/i.test(res.error.message || "")) {
+    const legacyCols =
+      "id, bus_number, is_active, driver_profile_id, trip_status, capacity";
+    const legacyQuery = admin.from("buses").select(legacyCols);
+    const fb =
+      column === "id"
+        ? await legacyQuery.eq("id", value).maybeSingle()
+        : await legacyQuery.or(value).maybeSingle();
+    return fb.data ? { ...fb.data, trip_started_at: null } : null;
+  }
+  return res.data;
+}
+
 async function resolveOrProvisionBusByCode(
   admin: ReturnType<typeof createSupabaseAdminClient>,
   busId?: string,
@@ -21,21 +47,16 @@ async function resolveOrProvisionBusByCode(
   defaults?: { driver_phone?: string | null; route_name?: string | null }
 ) {
   if (busId) {
-    const { data } = await admin
-      .from("buses")
-      .select("id, bus_number, is_active, driver_profile_id, trip_status, capacity")
-      .eq("id", busId)
-      .maybeSingle();
-    return data;
+    return selectBusRow(admin, "id", busId);
   }
 
   if (busCode && busCode >= 1 && busCode <= 33) {
     const formattedCode = `BUS-${String(busCode).padStart(2, "0")}`;
-    const { data: existing } = await admin
-      .from("buses")
-      .select("id, bus_number, is_active, driver_profile_id, trip_status, capacity")
-      .or(`bus_code.eq.${busCode},bus_number.eq.${formattedCode}`)
-      .maybeSingle();
+    const existing = await selectBusRow(
+      admin,
+      "or",
+      `bus_code.eq.${busCode},bus_number.eq.${formattedCode}`
+    );
 
     if (existing) return existing;
 
@@ -58,7 +79,7 @@ async function resolveOrProvisionBusByCode(
       .select("id, bus_number, is_active, driver_profile_id, trip_status, capacity")
       .single();
 
-    return created;
+    return created ? { ...created, trip_started_at: null } : null;
   }
 
   return null;
@@ -109,15 +130,39 @@ export async function POST(request: Request) {
         );
       }
 
-      await admin
-        .from("buses")
-        .update({ trip_status: stopParsed.data.trip_status })
-        .eq("id", busRow.id);
+      // Reset live bus location & trip start marker immediately so onboard passenger count returns to 0 / 50
+      const [busUpdateRes] = await Promise.all([
+        admin
+          .from("buses")
+          .update({
+            trip_status: stopParsed.data.trip_status,
+            trip_started_at: null,
+            start_lat: null,
+            start_lng: null,
+          })
+          .eq("id", busRow.id),
+        admin.from("bus_live_locations").delete().eq("bus_id", busRow.id),
+      ]);
+
+      if (
+        busUpdateRes.error &&
+        /column .* does not exist/i.test(busUpdateRes.error.message || "")
+      ) {
+        await admin
+          .from("buses")
+          .update({
+            trip_status: stopParsed.data.trip_status,
+            start_lat: null,
+            start_lng: null,
+          })
+          .eq("id", busRow.id);
+      }
 
       return NextResponse.json({
         ok: true,
         bus_id: busRow.id,
         trip_status: stopParsed.data.trip_status,
+        boarded_count: 0,
       });
     }
 
@@ -161,12 +206,13 @@ export async function POST(request: Request) {
     const busPatch: Record<string, unknown> = { trip_status: nextTripStatus };
     if (p.driver_phone) busPatch.driver_phone = p.driver_phone;
     if (p.route_name) busPatch.route_name = p.route_name;
-    if (p.is_trip_start) {
+    if (p.is_trip_start || busRow.trip_status !== "ON_ROUTE" || !busRow.trip_started_at) {
       busPatch.start_lat = p.lat;
       busPatch.start_lng = p.lng;
+      busPatch.trip_started_at = nowIso;
     }
 
-    const [{ data: liveLoc, error: upsertErr }] = await Promise.all([
+    const [{ data: liveLoc, error: upsertErr }, busRes] = await Promise.all([
       admin
         .from("bus_live_locations")
         .upsert(
@@ -190,6 +236,16 @@ export async function POST(request: Request) {
         .single(),
       admin.from("buses").update(busPatch).eq("id", busRow.id),
     ]);
+
+    if (
+      busRes.error &&
+      /column .* does not exist/i.test(busRes.error.message || "") &&
+      "trip_started_at" in busPatch
+    ) {
+      const legacyPatch = { ...busPatch };
+      delete legacyPatch.trip_started_at;
+      await admin.from("buses").update(legacyPatch).eq("id", busRow.id);
+    }
 
     if (upsertErr) {
       return NextResponse.json({ error: upsertErr.message }, { status: 500 });

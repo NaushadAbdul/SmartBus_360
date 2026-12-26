@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { BrowserMultiFormatReader } from "@zxing/browser";
 import { BarcodeFormat, DecodeHintType } from "@zxing/library";
 import {
@@ -26,9 +27,14 @@ import {
   Image as ImageIcon,
   ZoomIn,
   Bus,
+  Power,
 } from "lucide-react";
 import type { AttendanceSession, BusWithRelations } from "@/types/database";
 import { formatISTDateTime, getISTDateString } from "@/lib/utils/ist-date";
+import {
+  formatHm12h,
+  type BarcodeWindowStatus,
+} from "@/lib/utils/barcode-schedule";
 
 interface ScanApiStudent {
   id: string;
@@ -65,9 +71,11 @@ interface ScanApiResponse {
     | "STUDENT_INACTIVE"
     | "NOT_FOUND"
     | "SESSION_INACTIVE"
+    | "BARCODE_INACTIVE"
     | "RATE_LIMITED"
     | "ERROR";
   message: string;
+  barcode_status?: BarcodeWindowStatus;
   barcode_value?: string;
   scan_source?: "CAMERA" | "MANUAL_BARCODE" | "MANUAL_STUDENT_ID";
   session_id?: string;
@@ -88,6 +96,7 @@ interface MobileBarcodeScannerProps {
   sessions: AttendanceSession[];
   todayIST: string;
   buses?: BusWithRelations[];
+  initialBarcodeStatus?: BarcodeWindowStatus | null;
 }
 
 function playBeepSound() {
@@ -272,6 +281,7 @@ export function MobileBarcodeScanner({
   sessions,
   todayIST,
   buses: initialBuses = [],
+  initialBarcodeStatus = null,
 }: MobileBarcodeScannerProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -288,10 +298,34 @@ export function MobileBarcodeScanner({
     timestamp: 0,
   });
 
+  const matchedScheduledSession = (() => {
+    const code = initialBarcodeStatus?.matchedSessionCode;
+    if (code === "EVENING") {
+      return sessions.find(
+        (s) =>
+          s.code.toUpperCase() === "EVENING" ||
+          s.code.toUpperCase() === "AFTERNOON" ||
+          /evening|afternoon/i.test(s.name)
+      );
+    }
+    if (code === "MORNING") {
+      return sessions.find(
+        (s) => s.code.toUpperCase() === "MORNING" || /morning/i.test(s.name)
+      );
+    }
+    return undefined;
+  })();
+
   const defaultSessionId =
-    sessions.find((s) => s.is_default)?.id ?? sessions[0]?.id ?? "";
+    matchedScheduledSession?.id ??
+    sessions.find((s) => s.is_default)?.id ??
+    sessions[0]?.id ??
+    "";
 
   const [scanTab, setScanTab] = useState<"CAMERA" | "UPLOAD">("CAMERA");
+  const [barcodeWindowStatus, setBarcodeWindowStatus] = useState<BarcodeWindowStatus | null>(
+    initialBarcodeStatus
+  );
   const [selectedSessionId, setSelectedSessionId] = useState(defaultSessionId);
   const [currentDateIST, setCurrentDateIST] = useState(todayIST);
   const [buses, setBuses] = useState<BusWithRelations[]>(initialBuses);
@@ -459,6 +493,9 @@ export function MobileBarcodeScanner({
         });
 
         const data = (await res.json()) as ScanApiResponse;
+        if (data.barcode_status) {
+          setBarcodeWindowStatus(data.barcode_status);
+        }
 
         if (
           data.ok &&
@@ -572,6 +609,9 @@ export function MobileBarcodeScanner({
         }),
       });
       const data = (await res.json()) as ScanApiResponse;
+      if (data.barcode_status) {
+        setBarcodeWindowStatus(data.barcode_status);
+      }
       if (data.code === "SUCCESS" && selectedBusId) {
         const fleetRes = await fetch("/api/buses", { cache: "no-store" }).catch(() => null);
         if (fleetRes?.ok) {
@@ -1033,6 +1073,36 @@ export function MobileBarcodeScanner({
           )}
         </div>
       </div>
+
+      {barcodeWindowStatus && (
+        <div
+          className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+            barcodeWindowStatus.isActive
+              ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+              : "bg-amber-50 border-amber-300 text-amber-900"
+          }`}
+        >
+          <div className="flex items-start gap-2.5 text-xs">
+            <Power className="w-4 h-4 shrink-0 mt-0.5" />
+            <div>
+              <span className="font-bold">{barcodeWindowStatus.statusLabel}</span>
+              <span className="mx-1.5 opacity-60">•</span>
+              <span>
+                Morning {formatHm12h(barcodeWindowStatus.morningStart)}–
+                {formatHm12h(barcodeWindowStatus.morningEnd)} | Evening{" "}
+                {formatHm12h(barcodeWindowStatus.eveningStart)}–
+                {formatHm12h(barcodeWindowStatus.eveningEnd)} IST
+              </span>
+            </div>
+          </div>
+          <Link
+            href="/admin/dashboard"
+            className="text-xs font-bold underline shrink-0 self-start sm:self-auto"
+          >
+            Adjust Time Schedule
+          </Link>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Mode Tabs (Camera Scan vs Upload Image) + Manual Fallback */}

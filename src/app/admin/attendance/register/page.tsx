@@ -23,6 +23,11 @@ export default async function AdminAttendanceRegisterPage(
   ]);
 
   const studentList = students ?? [];
+  const activeSessions = (sessions ?? []) as AttendanceSession[];
+  const defaultMorningSession =
+    activeSessions.find((s) => s.code.toUpperCase() === "MORNING") ??
+    activeSessions.find((s) => /morning/i.test(s.name)) ??
+    null;
   const requestedId =
     typeof search.studentId === "string" ? search.studentId : studentList[0]?.id ?? "";
 
@@ -31,6 +36,7 @@ export default async function AdminAttendanceRegisterPage(
     ? await getRegisterForAnyStudent({
         studentId: requestedId,
         calendarYear,
+        sessionId: defaultMorningSession?.id ?? null,
       })
     : null;
 
@@ -42,8 +48,8 @@ export default async function AdminAttendanceRegisterPage(
             Student Attendance Register Lookup
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Inspect, print, or export any student&apos;s official 12-month College Attendance
-            Register.
+            Inspect, print, or export any student&apos;s official 12-month Morning &amp;
+            Evening College Attendance Registers.
           </p>
         </div>
 
@@ -72,7 +78,8 @@ export default async function AdminAttendanceRegisterPage(
           }}
           initialRegister={registerData.register}
           academicYears={registerData.academicYears}
-          sessions={(sessions ?? []) as AttendanceSession[]}
+          sessions={activeSessions}
+          initialSessionId={defaultMorningSession?.id ?? "ALL"}
         />
       ) : (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-3">

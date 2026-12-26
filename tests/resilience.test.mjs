@@ -116,4 +116,60 @@ test("Bus GPS tracking migration, APIs, and pages are wired with RLS and auth", 
     busesDataSrc.includes("getISTMidnightUtcIso"),
     "getBusFleet must reset previous-day live bus states at IST midnight"
   );
+  assert.ok(
+    busesDataSrc.includes("trip_started_at"),
+    "getBusFleet must scope live passenger counts to the current active trip_started_at"
+  );
+});
+
+test("Migration 007, instant trip reset, barcode schedule, and Morning/Evening registers are wired", () => {
+  const mig7 = fs.readFileSync(
+    path.resolve("supabase/migrations/007_trip_reset_and_barcode_schedule.sql"),
+    "utf8"
+  );
+  for (const token of [
+    "trip_started_at",
+    "bus_boarded_at",
+    "barcode_schedule_enabled",
+    "morning_start_time",
+    "evening_start_time",
+    "'MORNING'",
+    "'EVENING'",
+  ]) {
+    assert.ok(mig7.includes(token), `Migration 007 missing token: ${token}`);
+  }
+
+  const locationApiSrc = fs.readFileSync(
+    path.resolve("src/app/api/buses/location/route.ts"),
+    "utf8"
+  );
+  assert.ok(
+    locationApiSrc.includes('from("bus_live_locations").delete()'),
+    "END_TRIP must delete bus_live_locations immediately"
+  );
+  assert.ok(
+    locationApiSrc.includes("trip_started_at: null"),
+    "END_TRIP must reset trip_started_at to null for 0/50 count reset"
+  );
+
+  const verifySrc = fs.readFileSync(
+    path.resolve("src/app/api/attendance/verify/route.ts"),
+    "utf8"
+  );
+  const scanSrc = fs.readFileSync(
+    path.resolve("src/app/api/attendance/scan/route.ts"),
+    "utf8"
+  );
+  assert.ok(verifySrc.includes("evaluateBarcodeWindowStatus"));
+  assert.ok(scanSrc.includes("evaluateBarcodeWindowStatus"));
+  assert.ok(scanSrc.includes("BARCODE_INACTIVE"));
+
+  const registerSrc = fs.readFileSync(
+    path.resolve("src/components/register/CollegeAttendanceRegister.tsx"),
+    "utf8"
+  );
+  assert.ok(registerSrc.includes("Morning Attendance Register"));
+  assert.ok(registerSrc.includes("Evening Attendance Register"));
+  assert.ok(registerSrc.includes("MORNING ATTENDANCE REGISTER"));
+  assert.ok(registerSrc.includes("EVENING ATTENDANCE REGISTER"));
 });

@@ -3,6 +3,8 @@ import { requireApiRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sanitizePostgrestTerm, scanAttendanceSchema } from "@/lib/validators/schemas";
 import { getISTDateString, getISTTimeString } from "@/lib/utils/ist-date";
+import { getCollegeSettings } from "@/lib/data/settings";
+import { evaluateBarcodeWindowStatus } from "@/lib/utils/barcode-schedule";
 import { checkRateLimitAsync } from "@/lib/utils/rate-limit";
 import { tracedApiHandler } from "@/lib/observability/telemetry";
 import { supabaseBreaker } from "@/lib/resilience/circuit-breaker";
@@ -42,13 +44,30 @@ export async function POST(request: Request) {
     const attendanceDate = getISTDateString();
     const serverTimeIST = getISTTimeString();
 
-    const { data: session } = await supabaseBreaker.execute(async () => {
-      return await admin
-        .from("attendance_sessions")
-        .select("id, name, is_active")
-        .eq("id", parsed.data.session_id)
-        .maybeSingle();
-    }, 6000);
+    const [sessionRes, collegeSettings] = await Promise.all([
+      supabaseBreaker.execute(async () => {
+        return await admin
+          .from("attendance_sessions")
+          .select("id, name, is_active")
+          .eq("id", parsed.data.session_id)
+          .maybeSingle();
+      }, 6000),
+      getCollegeSettings(),
+    ]);
+
+    const barcodeWindow = evaluateBarcodeWindowStatus(collegeSettings);
+    if (!barcodeWindow.isActive) {
+      return NextResponse.json({
+        ok: false,
+        code: "BARCODE_INACTIVE",
+        message: barcodeWindow.detailMessage,
+        barcode_status: barcodeWindow,
+        server_date: attendanceDate,
+        server_time: serverTimeIST,
+      });
+    }
+
+    const session = sessionRes.data;
 
     if (!session || !session.is_active) {
       return NextResponse.json({
@@ -114,7 +133,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const [{ data: student }, { data: existing }] = await Promise.all([
+    const [{ data: student }, existingPrimaryRes, busMetaRes] = await Promise.all([
       admin
         .from("students")
         .select(
@@ -124,12 +143,60 @@ export async function POST(request: Request) {
         .maybeSingle(),
       admin
         .from("attendance")
-        .select("id, attendance_date, marked_at, status, bus_id")
+        .select("id, attendance_date, marked_at, status, bus_id, bus_boarded_at")
         .eq("student_id", barcode.student_id)
         .eq("attendance_date", attendanceDate)
         .eq("session_id", session.id)
         .maybeSingle(),
+      parsed.data.bus_id
+        ? admin
+            .from("buses")
+            .select("id, trip_status, trip_started_at")
+            .eq("id", parsed.data.bus_id)
+            .maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
     ]);
+
+    let existing = existingPrimaryRes.data as {
+      id: string;
+      attendance_date: string;
+      marked_at: string;
+      status: string;
+      bus_id?: string | null;
+      bus_boarded_at?: string | null;
+    } | null;
+
+    if (
+      existingPrimaryRes.error &&
+      /column .* does not exist/i.test(existingPrimaryRes.error.message || "")
+    ) {
+      const fb = await admin
+        .from("attendance")
+        .select("id, attendance_date, marked_at, status, bus_id")
+        .eq("student_id", barcode.student_id)
+        .eq("attendance_date", attendanceDate)
+        .eq("session_id", session.id)
+        .maybeSingle();
+      existing = fb.data;
+    }
+
+    let busMeta = busMetaRes.data as {
+      id: string;
+      trip_status: string;
+      trip_started_at?: string | null;
+    } | null;
+    if (
+      parsed.data.bus_id &&
+      busMetaRes.error &&
+      /column .* does not exist/i.test(busMetaRes.error.message || "")
+    ) {
+      const fbBus = await admin
+        .from("buses")
+        .select("id, trip_status")
+        .eq("id", parsed.data.bus_id)
+        .maybeSingle();
+      busMeta = fbBus.data ? { ...fbBus.data, trip_started_at: null } : null;
+    }
 
     if (!student) {
       return NextResponse.json({
@@ -169,14 +236,27 @@ export async function POST(request: Request) {
 
     if (existing && existing.status === "PRESENT") {
       const requestedBusId = parsed.data.bus_id || null;
-      const existingBusId = (existing as { bus_id?: string | null }).bus_id ?? null;
+      const existingBusId = existing.bus_id ?? null;
 
-      if (requestedBusId && existingBusId !== requestedBusId) {
+      let needsNewTripBoard = false;
+      if (requestedBusId) {
+        if (existingBusId !== requestedBusId) {
+          needsNewTripBoard = true;
+        } else if (busMeta?.trip_status === "ON_ROUTE" && busMeta.trip_started_at) {
+          const tripStartMs = new Date(busMeta.trip_started_at).getTime();
+          const prevBoardMs = new Date(existing.bus_boarded_at || existing.marked_at).getTime();
+          if (!Number.isNaN(tripStartMs) && !Number.isNaN(prevBoardMs) && prevBoardMs < tripStartMs) {
+            needsNewTripBoard = true;
+          }
+        }
+      }
+
+      if (needsNewTripBoard) {
         return NextResponse.json({
           ok: true,
           code: "READY_TO_APPROVE",
           message:
-            "Student already PRESENT today. Click Approve to record boarding on this bus.",
+            "Student already PRESENT in this session. Click Approve to record boarding on this bus trip.",
           barcode_value: barcode.barcode_value,
           scan_source: parsed.data.scan_source,
           session_id: session.id,

@@ -180,6 +180,16 @@ export function StudentBusTrackerClient({
         "postgres_changes",
         { event: "*", schema: "public", table: "bus_live_locations" },
         (payload) => {
+          if (payload.eventType === "DELETE") {
+            const oldRow = payload.old as { bus_id?: string } | undefined;
+            if (!oldRow?.bus_id) return;
+            setBuses((prev) =>
+              prev.map((bus) =>
+                bus.id === oldRow.bus_id ? { ...bus, live_location: null } : bus
+              )
+            );
+            return;
+          }
           const row = payload.new as BusLiveLocation | undefined;
           if (!row?.bus_id) return;
           setBuses((prev) =>
@@ -211,20 +221,31 @@ export function StudentBusTrackerClient({
               void refreshFleet();
               return prev;
             }
-            return prev.map((bus) =>
-              bus.id === row.id
-                ? {
-                    ...bus,
-                    trip_status: row.trip_status ?? bus.trip_status,
-                    driver_phone:
-                      row.driver_phone !== undefined ? row.driver_phone : bus.driver_phone,
-                    route_name: row.route_name ?? bus.route_name,
-                    start_lat: row.start_lat !== undefined ? row.start_lat : bus.start_lat,
-                    start_lng: row.start_lng !== undefined ? row.start_lng : bus.start_lng,
-                    is_active: row.is_active ?? bus.is_active,
-                  }
-                : bus
-            );
+            return prev.map((bus) => {
+              if (bus.id !== row.id) return bus;
+              const nextStatus = row.trip_status ?? bus.trip_status;
+              const stopped = nextStatus !== "ON_ROUTE";
+              return {
+                ...bus,
+                trip_status: nextStatus,
+                driver_phone:
+                  row.driver_phone !== undefined ? row.driver_phone : bus.driver_phone,
+                route_name: row.route_name ?? bus.route_name,
+                start_lat: stopped
+                  ? null
+                  : row.start_lat !== undefined
+                    ? row.start_lat
+                    : bus.start_lat,
+                start_lng: stopped
+                  ? null
+                  : row.start_lng !== undefined
+                    ? row.start_lng
+                    : bus.start_lng,
+                live_location: stopped ? null : bus.live_location,
+                boarded_count: stopped ? 0 : bus.boarded_count,
+                is_active: row.is_active ?? bus.is_active,
+              };
+            });
           });
           if (row.trip_status === "ON_ROUTE" && !userPickedBusRef.current) {
             setSelectedBusId(row.id);

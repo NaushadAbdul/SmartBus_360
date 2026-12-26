@@ -1,12 +1,24 @@
 import { requireRole } from "@/lib/auth/session";
+import { getActiveSessions } from "@/lib/data/catalog";
 import { getStudentPortalContext } from "@/lib/data/student-portal";
 import { CollegeAttendanceRegister } from "@/components/register/CollegeAttendanceRegister";
 
 export const dynamic = "force-dynamic";
 
 export default async function StudentAttendanceRegisterPage() {
-  const profile = await requireRole(["STUDENT"]);
-  const ctx = await getStudentPortalContext(profile.id);
+  const [profile, activeSessions] = await Promise.all([
+    requireRole(["STUDENT"]),
+    getActiveSessions(),
+  ]);
+  const defaultMorningSession =
+    activeSessions.find((s) => s.code.toUpperCase() === "MORNING") ??
+    activeSessions.find((s) => /morning/i.test(s.name)) ??
+    null;
+
+  const ctx = await getStudentPortalContext(
+    profile.id,
+    defaultMorningSession?.id ?? null
+  );
 
   if (!ctx) {
     return (
@@ -25,8 +37,8 @@ export default async function StudentAttendanceRegisterPage() {
           Digital College Attendance Register
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          Live 12-month attendance sheet synced with PostgreSQL and the institutional Academic
-          Calendar.
+          Live 12-month Morning &amp; Evening attendance sheets synced with PostgreSQL and
+          the institutional Academic Calendar.
         </p>
       </div>
 
@@ -49,6 +61,7 @@ export default async function StudentAttendanceRegisterPage() {
         initialRegister={register}
         academicYears={academicYears}
         sessions={sessions}
+        initialSessionId={defaultMorningSession?.id ?? "ALL"}
       />
     </div>
   );

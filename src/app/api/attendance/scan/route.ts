@@ -3,6 +3,8 @@ import { requireApiRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { sanitizePostgrestTerm, scanAttendanceSchema } from "@/lib/validators/schemas";
 import { getISTDateString, getISTTimeString } from "@/lib/utils/ist-date";
+import { getCollegeSettings } from "@/lib/data/settings";
+import { evaluateBarcodeWindowStatus } from "@/lib/utils/barcode-schedule";
 import { checkRateLimitAsync } from "@/lib/utils/rate-limit";
 import { tracedApiHandler } from "@/lib/observability/telemetry";
 import { supabaseBreaker } from "@/lib/resilience/circuit-breaker";
@@ -50,6 +52,23 @@ export async function POST(request: Request) {
         const admin = createSupabaseAdminClient();
         const attendanceDate = getISTDateString();
         const serverTimeIST = getISTTimeString();
+        const collegeSettings = await getCollegeSettings();
+        const barcodeWindow = evaluateBarcodeWindowStatus(collegeSettings);
+
+        if (!barcodeWindow.isActive) {
+          return {
+            status: 200,
+            body: {
+              ok: false,
+              code: "BARCODE_INACTIVE",
+              message: barcodeWindow.detailMessage,
+              barcode_status: barcodeWindow,
+              server_date: attendanceDate,
+              server_time: serverTimeIST,
+            },
+          };
+        }
+
         let barcodeValue = parsed.data.barcode_value.trim();
 
         if (parsed.data.lookup_by_student_id) {
@@ -153,11 +172,22 @@ export async function POST(request: Request) {
 
           if (updated) {
             if (parsed.data.bus_id) {
-              await admin
+              const boardRes = await admin
                 .from("attendance")
-                .update({ bus_id: parsed.data.bus_id })
-                .eq("id", updated.id)
-                .then(() => null, () => null);
+                .update({
+                  bus_id: parsed.data.bus_id,
+                  bus_boarded_at: nowIso,
+                })
+                .eq("id", updated.id);
+              if (
+                boardRes.error &&
+                /column .* does not exist/i.test(boardRes.error.message || "")
+              ) {
+                await admin
+                  .from("attendance")
+                  .update({ bus_id: parsed.data.bus_id })
+                  .eq("id", updated.id);
+              }
             }
             enqueueBackgroundJob("audit-and-cache-on-upgrade", async () => {
               await admin.from("attendance_audit_logs").insert({
@@ -193,24 +223,89 @@ export async function POST(request: Request) {
           }
         }
 
-        // Handle students who already marked PRESENT today (assign or switch boarded bus)
+        // Handle students who already marked PRESENT in this session (assign, switch, or board new trip)
         if (
           parsed.data.bus_id &&
           resultObj?.code === "DUPLICATE" &&
           resultObj.attendance?.status === "PRESENT" &&
           resultObj.attendance?.id
         ) {
-          const { data: currentRow } = await admin
-            .from("attendance")
-            .select("id, bus_id")
-            .eq("id", resultObj.attendance.id)
-            .maybeSingle();
+          const nowIso = new Date().toISOString();
+          const [{ data: currentRow, error: curErr }, { data: busMeta, error: busErr }] =
+            await Promise.all([
+              admin
+                .from("attendance")
+                .select("id, bus_id, marked_at, bus_boarded_at")
+                .eq("id", resultObj.attendance.id)
+                .maybeSingle(),
+              admin
+                .from("buses")
+                .select("id, trip_status, trip_started_at")
+                .eq("id", parsed.data.bus_id)
+                .maybeSingle(),
+            ]);
 
-          if (currentRow && currentRow.bus_id !== parsed.data.bus_id) {
-            await admin
+          let resolvedRow = currentRow as {
+            id: string;
+            bus_id: string | null;
+            marked_at: string;
+            bus_boarded_at?: string | null;
+          } | null;
+
+          if (curErr && /column .* does not exist/i.test(curErr.message || "")) {
+            const fbRow = await admin
               .from("attendance")
-              .update({ bus_id: parsed.data.bus_id })
-              .eq("id", currentRow.id);
+              .select("id, bus_id, marked_at")
+              .eq("id", resultObj.attendance.id)
+              .maybeSingle();
+            resolvedRow = fbRow.data;
+          }
+
+          let resolvedBus = busMeta as {
+            id: string;
+            trip_status: string;
+            trip_started_at?: string | null;
+          } | null;
+          if (busErr && /column .* does not exist/i.test(busErr.message || "")) {
+            const fbBus = await admin
+              .from("buses")
+              .select("id, trip_status")
+              .eq("id", parsed.data.bus_id)
+              .maybeSingle();
+            resolvedBus = fbBus.data ? { ...fbBus.data, trip_started_at: null } : null;
+          }
+
+          let allowTripBoardUpdate = false;
+          if (resolvedRow) {
+            if (resolvedRow.bus_id !== parsed.data.bus_id) {
+              allowTripBoardUpdate = true;
+            } else if (resolvedBus?.trip_status === "ON_ROUTE" && resolvedBus.trip_started_at) {
+              const tripStartMs = new Date(resolvedBus.trip_started_at).getTime();
+              const prevBoardMs = new Date(
+                resolvedRow.bus_boarded_at || resolvedRow.marked_at
+              ).getTime();
+              if (
+                !Number.isNaN(tripStartMs) &&
+                !Number.isNaN(prevBoardMs) &&
+                prevBoardMs < tripStartMs
+              ) {
+                allowTripBoardUpdate = true;
+              }
+            }
+          }
+
+          if (resolvedRow && allowTripBoardUpdate) {
+            const upd = await admin
+              .from("attendance")
+              .update({ bus_id: parsed.data.bus_id, bus_boarded_at: nowIso })
+              .eq("id", resolvedRow.id);
+
+            if (upd.error && /column .* does not exist/i.test(upd.error.message || "")) {
+              await admin
+                .from("attendance")
+                .update({ bus_id: parsed.data.bus_id })
+                .eq("id", resolvedRow.id);
+            }
 
             enqueueBackgroundJob("invalidate-cache-on-bus-board", async () => {
               await cacheInvalidatePrefix("cache:admin-dashboard");
@@ -233,11 +328,18 @@ export async function POST(request: Request) {
 
         // Link approved barcode boarding to selected college bus when provided
         if (parsed.data.bus_id && resultObj?.attendance?.id && resultObj?.code === "SUCCESS") {
-          await admin
+          const nowIso = new Date().toISOString();
+          const upd = await admin
             .from("attendance")
-            .update({ bus_id: parsed.data.bus_id })
-            .eq("id", resultObj.attendance.id)
-            .then(() => null, () => null);
+            .update({ bus_id: parsed.data.bus_id, bus_boarded_at: nowIso })
+            .eq("id", resultObj.attendance.id);
+
+          if (upd.error && /column .* does not exist/i.test(upd.error.message || "")) {
+            await admin
+              .from("attendance")
+              .update({ bus_id: parsed.data.bus_id })
+              .eq("id", resultObj.attendance.id);
+          }
         }
 
         if (resultObj?.ok) {

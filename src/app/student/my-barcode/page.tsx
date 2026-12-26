@@ -1,7 +1,8 @@
 import { requireRole } from "@/lib/auth/session";
 import { getStudentPortalContext } from "@/lib/data/student-portal";
 import { StudentIdCard } from "@/components/barcode/StudentIdCard";
-import { ShieldCheck } from "lucide-react";
+import { evaluateBarcodeWindowStatus, formatHm12h } from "@/lib/utils/barcode-schedule";
+import { Clock, ShieldCheck } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +19,7 @@ export default async function StudentMyBarcodePage() {
   }
 
   const { student, activeBarcode, collegeSettings } = ctx;
+  const barcodeStatus = evaluateBarcodeWindowStatus(collegeSettings);
 
   return (
     <div className="max-w-2xl mx-auto space-y-6">
@@ -29,6 +31,26 @@ export default async function StudentMyBarcodePage() {
           Present this Code 128 barcode during attendance scanning or download your printable
           student identity card.
         </p>
+      </div>
+
+      <div
+        className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2 no-print ${
+          barcodeStatus.isActive
+            ? "bg-emerald-50 border-emerald-200 text-emerald-900"
+            : "bg-amber-50 border-amber-200 text-amber-900"
+        }`}
+      >
+        <div className="flex items-start gap-2.5">
+          <Clock className="w-4 h-4 shrink-0 mt-0.5" />
+          <div className="text-xs">
+            <p className="font-bold">{barcodeStatus.statusLabel}</p>
+            <p className="mt-0.5 opacity-90">{barcodeStatus.detailMessage}</p>
+          </div>
+        </div>
+        <span className="text-[11px] font-mono font-bold shrink-0">
+          {formatHm12h(barcodeStatus.morningStart)}–{formatHm12h(barcodeStatus.morningEnd)} &amp;{" "}
+          {formatHm12h(barcodeStatus.eveningStart)}–{formatHm12h(barcodeStatus.eveningEnd)}
+        </span>
       </div>
 
       {activeBarcode ? (

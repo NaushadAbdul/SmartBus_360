@@ -234,6 +234,8 @@ export function DriverGpsBroadcasterClient({
                   start_lat: wasStart ? lat : b.start_lat,
                   start_lng: wasStart ? lng : b.start_lng,
                   live_location: liveLoc,
+                  boarded_count:
+                    wasStart && b.trip_status !== "ON_ROUTE" ? 0 : b.boarded_count,
                 }
               : b
           );
@@ -315,10 +317,18 @@ export function DriverGpsBroadcasterClient({
         prev.map((b) =>
           b.bus_code === selectedBusCode ||
           b.bus_number === `BUS-${String(selectedBusCode).padStart(2, "0")}`
-            ? { ...b, trip_status: "REACHED" }
+            ? {
+                ...b,
+                trip_status: "REACHED",
+                live_location: null,
+                start_lat: null,
+                start_lng: null,
+                boarded_count: 0,
+              }
             : b
         )
       );
+      setLastCoords(null);
     } finally {
       setEndingTrip(false);
     }

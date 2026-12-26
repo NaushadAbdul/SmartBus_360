@@ -4,6 +4,7 @@ import { getStudentPortalContext } from "@/lib/data/student-portal";
 import { getBusFleet } from "@/lib/data/buses";
 import { Code128Barcode } from "@/components/barcode/Code128Barcode";
 import { StudentDashboardBusesCard } from "@/components/bus/StudentDashboardBusesCard";
+import { evaluateBarcodeWindowStatus } from "@/lib/utils/barcode-schedule";
 import {
   User,
   QrCode,
@@ -38,8 +39,9 @@ export default async function StudentDashboardPage() {
     );
   }
 
-  const { student, activeBarcode, register } = ctx;
+  const { student, activeBarcode, register, collegeSettings } = ctx;
   const needsProfileCompletion = student.phone === "Not provided";
+  const barcodeStatus = evaluateBarcodeWindowStatus(collegeSettings);
 
   return (
     <div className="space-y-6">
@@ -118,13 +120,24 @@ export default async function StudentDashboardPage() {
 
         {/* Personal Barcode Widget */}
         <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <div>
-              <h2 className="font-display font-bold text-sm text-slate-900">
-                My Attendance Barcode
-              </h2>
-              <p className="text-xs text-slate-500">
-                Show this Code 128 barcode at scan checkpoints
+              <div className="flex items-center gap-2">
+                <h2 className="font-display font-bold text-sm text-slate-900">
+                  My Attendance Barcode
+                </h2>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    barcodeStatus.isActive
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-amber-100 text-amber-800"
+                  }`}
+                >
+                  {barcodeStatus.isActive ? "ACTIVE" : "INACTIVE"}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {barcodeStatus.statusLabel}
               </p>
             </div>
             <Link
