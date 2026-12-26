@@ -92,7 +92,12 @@ export async function requireApiRole(
 
   if (!allowedRoles.includes(profile.role)) {
     return {
-      errorResponse: Response.json({ error: "Forbidden" }, { status: 403 }),
+      errorResponse: Response.json(
+        {
+          error: `Access denied: your current browser session is signed in as ${profile.role} (${profile.email}), which cannot access this ${allowedRoles.join("/")} action. Please sign in with an authorized account.`,
+        },
+        { status: 403 }
+      ),
     };
   }
 

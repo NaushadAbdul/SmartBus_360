@@ -14,6 +14,13 @@ export function getISTDateString(date: Date = new Date()): string {
 }
 
 /**
+ * Returns the UTC ISO timestamp for 00:00:00 Asia/Kolkata of the given IST date.
+ */
+export function getISTMidnightUtcIso(dateStr: string = getISTDateString()): string {
+  return new Date(`${dateStr}T00:00:00+05:30`).toISOString();
+}
+
+/**
  * Returns current HH:mm:ss in Asia/Kolkata timezone.
  */
 export function getISTTimeString(date: Date = new Date()): string {

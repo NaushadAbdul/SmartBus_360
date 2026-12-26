@@ -28,7 +28,7 @@ import {
   Bus,
 } from "lucide-react";
 import type { AttendanceSession, BusWithRelations } from "@/types/database";
-import { formatISTDateTime } from "@/lib/utils/ist-date";
+import { formatISTDateTime, getISTDateString } from "@/lib/utils/ist-date";
 
 interface ScanApiStudent {
   id: string;
@@ -293,6 +293,7 @@ export function MobileBarcodeScanner({
 
   const [scanTab, setScanTab] = useState<"CAMERA" | "UPLOAD">("CAMERA");
   const [selectedSessionId, setSelectedSessionId] = useState(defaultSessionId);
+  const [currentDateIST, setCurrentDateIST] = useState(todayIST);
   const [buses, setBuses] = useState<BusWithRelations[]>(initialBuses);
   const [selectedBusId, setSelectedBusId] = useState<string>(() => {
     if (typeof window !== "undefined") {
@@ -385,6 +386,42 @@ export function MobileBarcodeScanner({
       releaseCamera();
     };
   }, [releaseCamera]);
+
+  // Refresh bus onboard counts and IST date on tab wake or 24-hour IST midnight rollover
+  useEffect(() => {
+    const syncDailyBusCounts = async () => {
+      const nowIst = getISTDateString();
+      setCurrentDateIST(nowIst);
+      const res = await fetch("/api/buses", { cache: "no-store" }).catch(() => null);
+      if (!res?.ok) return;
+      const data = (await res.json()) as {
+        buses?: BusWithRelations[];
+        todayIST?: string;
+      };
+      if (data.buses) setBuses(data.buses);
+      if (data.todayIST) setCurrentDateIST(data.todayIST);
+    };
+
+    const onWake = () => {
+      if (document.visibilityState === "visible") {
+        void syncDailyBusCounts();
+      }
+    };
+
+    const timer = window.setInterval(() => {
+      if (getISTDateString() !== currentDateIST) {
+        void syncDailyBusCounts();
+      }
+    }, 30000);
+
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
+    };
+  }, [currentDateIST]);
 
   /**
    * Step 1: Verify barcode against PostgreSQL WITHOUT recording attendance yet.
@@ -943,7 +980,7 @@ export function MobileBarcodeScanner({
           </h1>
           <p className="text-sm text-slate-500 mt-1">
             Official Server Date:{" "}
-            <span className="font-mono font-semibold text-slate-700">{todayIST}</span>{" "}
+            <span className="font-mono font-semibold text-slate-700">{currentDateIST}</span>{" "}
             (Asia/Kolkata) • Scan via Camera, Upload/Paste Barcode Image, or Enter ID
           </p>
         </div>

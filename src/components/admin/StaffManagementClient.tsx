@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { UserCog, UserPlus, CheckCircle2, AlertCircle, Loader2, Trash2 } from "lucide-react";
 import type { Profile, StaffPermissions } from "@/types/database";
 
@@ -42,7 +43,13 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
       });
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Failed to create account");
+        if (res.status === 401 || res.status === 403) {
+          setError(
+            `${json.error || "Session permission denied."} If you signed in as Driver/Student in another tab, please sign back in as Admin.`
+          );
+        } else {
+          setError(json.error || "Failed to create account");
+        }
       } else {
         setStaff((prev) => [json.staff, ...prev]);
         setFullName("");
@@ -136,7 +143,13 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
       });
       const json = (await res.json()) as { error?: string; deleted?: boolean };
       if (!res.ok) {
-        setError(json.error || "Failed to delete account");
+        if (res.status === 401 || res.status === 403) {
+          setError(
+            `${json.error || "Session permission denied."} If you signed in as Driver/Student in another tab, please sign back in as Admin.`
+          );
+        } else {
+          setError(json.error || "Failed to delete account");
+        }
         return;
       }
       setStaff((prev) => prev.filter((p) => p.id !== member.id));
@@ -167,9 +180,19 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
         </div>
       )}
       {error && (
-        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800 flex items-center gap-2">
-          <AlertCircle className="w-5 h-5 text-rose-600" />
-          {error}
+        <div className="rounded-xl bg-rose-50 border border-rose-200 p-4 text-sm text-rose-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-rose-600 shrink-0" />
+            <span>{error}</span>
+          </div>
+          {/session|signed in|unauthorized|access denied/i.test(error) && (
+            <Link
+              href="/login"
+              className="rounded-lg bg-rose-700 hover:bg-rose-800 text-white px-3 py-1.5 text-xs font-semibold shrink-0"
+            >
+              Sign in as Admin
+            </Link>
+          )}
         </div>
       )}
 

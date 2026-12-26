@@ -244,9 +244,19 @@ export function StudentBusTrackerClient({
       void refreshFleet();
     }, 8000);
 
+    const onWake = () => {
+      if (document.visibilityState === "visible") {
+        void refreshFleet();
+      }
+    };
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
+
     return () => {
       void supabase.removeChannel(channel);
       window.clearInterval(fallbackPoll);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
     };
   }, [refreshFleet, schemaReady]);
 
@@ -587,11 +597,13 @@ export function StudentBusTrackerClient({
           <div className="lg:col-span-4 space-y-4">
             {/* Compare Buses & Seat Crowd Card */}
             <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h2 className="font-display font-bold text-sm text-slate-900">
                   Seat Occupancy ({corridorFilter === "ALL" ? "All Buses" : corridorFilter})
                 </h2>
-                <span className="text-[11px] font-mono text-slate-500">Live Scan Count</span>
+                <span className="text-[11px] font-mono text-slate-500">
+                  Resets 12:00 AM IST
+                </span>
               </div>
               <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
                 {filteredBuses.map((bus) => {

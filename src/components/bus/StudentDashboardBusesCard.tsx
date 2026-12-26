@@ -78,9 +78,19 @@ export function StudentDashboardBusesCard({
       void refreshFleet();
     }, 10000);
 
+    const onWake = () => {
+      if (document.visibilityState === "visible") {
+        void refreshFleet();
+      }
+    };
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
+
     return () => {
       void supabase.removeChannel(channel);
       window.clearInterval(pollId);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
     };
   }, [refreshFleet]);
 

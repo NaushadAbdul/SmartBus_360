@@ -166,9 +166,19 @@ export function AdminBusManagementClient({
       void refreshFleet();
     }, 10000);
 
+    const onWake = () => {
+      if (document.visibilityState === "visible") {
+        void refreshFleet();
+      }
+    };
+    window.addEventListener("focus", onWake);
+    document.addEventListener("visibilitychange", onWake);
+
     return () => {
       void supabase.removeChannel(channel);
       window.clearInterval(fallbackPoll);
+      window.removeEventListener("focus", onWake);
+      document.removeEventListener("visibilitychange", onWake);
     };
   }, [initialSchemaReady, refreshFleet]);
 

@@ -111,4 +111,9 @@ test("Bus GPS tracking migration, APIs, and pages are wired with RLS and auth", 
     nextCfg.includes("camera=(self)"),
     "next.config.ts Permissions-Policy must allow camera=(self)"
   );
+  const busesDataSrc = fs.readFileSync(path.resolve("src/lib/data/buses.ts"), "utf8");
+  assert.ok(
+    busesDataSrc.includes("getISTMidnightUtcIso"),
+    "getBusFleet must reset previous-day live bus states at IST midnight"
+  );
 });

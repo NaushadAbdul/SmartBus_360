@@ -2,7 +2,7 @@ import "server-only";
 import crypto from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
-import { getISTDateString } from "@/lib/utils/ist-date";
+import { getISTDateString, getISTMidnightUtcIso } from "@/lib/utils/ist-date";
 import type { Bus, BusLiveLocation, BusStop, BusWithRelations } from "@/types/database";
 
 export function generateBusDeviceKey(): string {
@@ -21,9 +21,11 @@ function isMissingTableError(error: { code?: string; message?: string } | null):
 export async function getBusFleet(options?: {
   includeInactive?: boolean;
   includeDeviceKey?: boolean;
-}): Promise<{ schemaReady: boolean; buses: BusWithRelations[] }> {
+}): Promise<{ schemaReady: boolean; buses: BusWithRelations[]; todayIST: string }> {
+  const todayIST = getISTDateString();
+
   if (!isSupabaseAdminConfigured()) {
-    return { schemaReady: false, buses: [] };
+    return { schemaReady: false, buses: [], todayIST };
   }
 
   const admin = createSupabaseAdminClient();
@@ -36,7 +38,8 @@ export async function getBusFleet(options?: {
     busQuery = busQuery.eq("is_active", true);
   }
 
-  const todayIST = getISTDateString();
+  const todayMidnightUtcIso = getISTMidnightUtcIso(todayIST);
+  const todayMidnightMs = new Date(todayMidnightUtcIso).getTime();
 
   const [busRes, { data: stopRows }, { data: locRows }, attendanceRes] =
     await Promise.all([
@@ -63,13 +66,13 @@ export async function getBusFleet(options?: {
     if (!options?.includeInactive) fallbackQ = fallbackQ.eq("is_active", true);
     const fb = await fallbackQ;
     if (fb.error) {
-      if (isMissingTableError(fb.error)) return { schemaReady: false, buses: [] };
+      if (isMissingTableError(fb.error)) return { schemaReady: false, buses: [], todayIST };
       throw new Error(fb.error.message);
     }
     busRows = fb.data as unknown as typeof busRows;
   } else if (busErr) {
     if (isMissingTableError(busErr)) {
-      return { schemaReady: false, buses: [] };
+      return { schemaReady: false, buses: [], todayIST };
     }
     throw new Error(busErr.message);
   }
@@ -85,12 +88,46 @@ export async function getBusFleet(options?: {
     stopsByBus.set(s.bus_id, arr);
   }
 
+  // Automatic 24-hour IST midnight reset: exclude and clean up previous-day live trips/pins
+  const staleLocBusIds: string[] = [];
   const locByBus = new Map<string, BusLiveLocation>();
   for (const loc of typedLocs) {
+    const locMs = new Date(loc.updated_at).getTime();
+    if (!Number.isNaN(locMs) && locMs < todayMidnightMs) {
+      staleLocBusIds.push(loc.bus_id);
+      continue;
+    }
     locByBus.set(loc.bus_id, loc);
   }
 
-  // Count distinct PRESENT students boarded on each bus today (handles multiple sessions accurately)
+  const staleTripBusIds: string[] = [];
+  for (const b of typedBuses) {
+    if (b.trip_status === "IDLE" || b.trip_status === "MAINTENANCE") continue;
+    const hasTodayLoc = locByBus.has(b.id);
+    const busUpdatedMs = new Date(b.updated_at).getTime();
+    if (!hasTodayLoc && !Number.isNaN(busUpdatedMs) && busUpdatedMs < todayMidnightMs) {
+      staleTripBusIds.push(b.id);
+    }
+  }
+
+  const idsToReset = [...new Set([...staleLocBusIds, ...staleTripBusIds])];
+  if (idsToReset.length > 0) {
+    // Persist daily reset in PostgreSQL (attendance & bus_location_history remain intact)
+    await Promise.all([
+      staleLocBusIds.length > 0
+        ? admin.from("bus_live_locations").delete().in("bus_id", staleLocBusIds)
+        : Promise.resolve(),
+      admin
+        .from("buses")
+        .update({ trip_status: "IDLE", start_lat: null, start_lng: null })
+        .in("id", idsToReset)
+        .then(() => null, () => null),
+    ]);
+  }
+
+  const staleSet = new Set(idsToReset);
+
+  // Count distinct PRESENT students boarded on each bus for todayIST (resets to 0 at 00:00 IST)
   const boardedSets = new Map<string, Set<string>>();
   if (!attendanceRes.error && attendanceRes.data) {
     for (const row of attendanceRes.data as { bus_id: string | null; student_id: string }[]) {
@@ -104,13 +141,19 @@ export async function getBusFleet(options?: {
     }
   }
 
-  const merged: BusWithRelations[] = typedBuses.map((b) => ({
-    ...b,
-    capacity: b.capacity ?? 50,
-    stops: stopsByBus.get(b.id) ?? [],
-    live_location: locByBus.get(b.id) ?? null,
-    boarded_count: boardedSets.get(b.id)?.size ?? 0,
-  }));
+  const merged: BusWithRelations[] = typedBuses.map((b) => {
+    const wasStale = staleSet.has(b.id);
+    return {
+      ...b,
+      trip_status: wasStale ? "IDLE" : b.trip_status,
+      start_lat: wasStale ? null : b.start_lat,
+      start_lng: wasStale ? null : b.start_lng,
+      capacity: b.capacity ?? 50,
+      stops: stopsByBus.get(b.id) ?? [],
+      live_location: locByBus.get(b.id) ?? null,
+      boarded_count: boardedSets.get(b.id)?.size ?? 0,
+    };
+  });
 
-  return { schemaReady: true, buses: merged };
+  return { schemaReady: true, buses: merged, todayIST };
 }

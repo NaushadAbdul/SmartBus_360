@@ -16,7 +16,10 @@ export async function GET(request: Request) {
       includeDeviceKey: isAdmin,
     });
 
-    return NextResponse.json(result);
+    return NextResponse.json(
+      { ...result, resetsAt: "00:00 IST" },
+      { headers: { "Cache-Control": "no-store" } }
+    );
   });
 }
 
