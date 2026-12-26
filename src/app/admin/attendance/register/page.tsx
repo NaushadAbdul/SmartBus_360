@@ -57,8 +57,7 @@ export default async function AdminAttendanceRegisterPage(
         <CollegeAttendanceRegister
           key={registerData.student.id}
           collegeName={
-            registerData.collegeSettings?.college_name ||
-            "Smart College of Engineering & Technology"
+            registerData.collegeSettings?.college_name || "Amrita Sai"
           }
           student={{
             id: registerData.student.id,

@@ -5,7 +5,6 @@ import ExcelJS from "exceljs";
 import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import {
-  ClipboardList,
   Download,
   FileSpreadsheet,
   Printer,
@@ -463,9 +462,12 @@ export function CollegeAttendanceRegister({
             </div>
           </div>
 
-          <div className="hidden sm:flex w-14 h-16 rounded-xl bg-[#4d627d] text-white items-center justify-center shadow-xs shrink-0 border-2 border-[#354861]">
-            <ClipboardList className="w-8 h-8 text-slate-100" />
-          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/amrita-sai-logo.webp"
+            alt={`${collegeName} Logo`}
+            className="hidden sm:block w-16 h-16 rounded-full object-contain shrink-0"
+          />
         </div>
 
         {/* Reference Student Information Section */}

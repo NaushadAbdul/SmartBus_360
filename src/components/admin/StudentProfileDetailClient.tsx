@@ -343,12 +343,9 @@ export function StudentProfileDetailClient({
 
           {activeBarcode ? (
             <StudentIdCard
-              collegeName={
-                collegeSettings?.college_name ||
-                "Smart College of Engineering & Technology"
-              }
-              collegeShortName={collegeSettings?.college_short_name || "SCET"}
-              collegeLogoUrl={collegeSettings?.logo_url}
+              collegeName={collegeSettings?.college_name || "Amrita Sai"}
+              collegeShortName={collegeSettings?.college_short_name || "Amrita Sai"}
+              collegeLogoUrl={collegeSettings?.logo_url || "/amrita-sai-logo.png"}
               student={{
                 student_id: student.student_id,
                 full_name: student.full_name,

@@ -66,6 +66,7 @@ const ICONS = {
 interface DashboardShellProps {
   profile: Profile;
   collegeName: string;
+  logoUrl?: string | null;
   portalLabel: string;
   navItems: NavItem[];
   children: React.ReactNode;
@@ -74,6 +75,7 @@ interface DashboardShellProps {
 export function DashboardShell({
   profile,
   collegeName,
+  logoUrl,
   portalLabel,
   navItems,
   children,
@@ -101,9 +103,12 @@ export function DashboardShell({
       <div className="px-5 py-5 border-b border-white/10">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
-              <QrCode className="w-5 h-5 text-teal-300" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={logoUrl || "/amrita-sai-logo.webp"}
+              alt={collegeName}
+              className="w-10 h-10 rounded-full object-contain shrink-0"
+            />
             <div className="min-w-0">
               <p className="font-display font-bold text-sm text-white truncate">
                 {collegeName}

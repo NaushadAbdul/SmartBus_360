@@ -6,14 +6,16 @@ INSERT INTO public.college_settings (
   college_name,
   college_short_name,
   college_address,
+  logo_url,
   timezone,
   session_mode,
   weekly_holidays
 )
 SELECT
-  'Smart College of Engineering & Technology',
-  'SCET',
-  'Academic Campus, India',
+  'Amrita Sai',
+  'Amrita Sai',
+  'Paritala, Vijayawada, Andhra Pradesh',
+  '/amrita-sai-logo.png',
   'Asia/Kolkata',
   'SINGLE',
   ARRAY[0]

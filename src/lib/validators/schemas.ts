@@ -110,7 +110,15 @@ export const collegeSettingsSchema = z.object({
   college_name: z.string().trim().min(3).max(160),
   college_short_name: z.string().trim().min(2).max(20),
   college_address: z.string().trim().max(240).optional().nullable(),
-  logo_url: z.string().url().optional().nullable().or(z.literal("")),
+  logo_url: z
+    .string()
+    .trim()
+    .refine(
+      (v) => v === "" || /^https?:\/\//i.test(v) || /^\/[A-Za-z0-9._/-]+$/.test(v),
+      "Invalid logo URL or asset path"
+    )
+    .optional()
+    .nullable(),
   session_mode: z.enum(["SINGLE", "MULTI"]),
   weekly_holidays: z.array(z.number().int().min(0).max(6)),
 });

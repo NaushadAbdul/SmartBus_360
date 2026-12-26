@@ -19,7 +19,8 @@ export default async function DriverLayout({
   return (
     <DashboardShell
       profile={profile}
-      collegeName={settings?.college_name || "Amrita Sai Institute of Science & Technology"}
+      collegeName={settings?.college_name || "Amrita Sai"}
+      logoUrl={settings?.logo_url || "/amrita-sai-logo.webp"}
       portalLabel="Bus Driver Portal"
       navItems={DRIVER_NAV}
     >

@@ -25,7 +25,8 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   return (
     <DashboardShell
       profile={profile}
-      collegeName={settings?.college_name || "Smart College of Engineering & Technology"}
+      collegeName={settings?.college_name || "Amrita Sai"}
+      logoUrl={settings?.logo_url || "/amrita-sai-logo.webp"}
       portalLabel="Authorized Staff Portal"
       navItems={navItems}
     >

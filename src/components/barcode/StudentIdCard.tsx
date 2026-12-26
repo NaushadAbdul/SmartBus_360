@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import JsBarcode from "jsbarcode";
 import { jsPDF } from "jspdf";
-import { Download, FileImage, FileText, Printer, QrCode, User } from "lucide-react";
+import { Download, FileImage, FileText, Printer, User } from "lucide-react";
 import {
   Code128Barcode,
   downloadBarcodePng,
@@ -46,13 +46,14 @@ async function imageUrlToDataUrl(url: string): Promise<string | null> {
 
 export function StudentIdCard({
   collegeName,
-  collegeShortName = "SCET",
+  collegeShortName = "Amrita Sai",
   collegeLogoUrl,
   student,
   barcodeValue,
   showActions = true,
 }: StudentIdCardProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const resolvedLogoUrl = collegeLogoUrl || "/amrita-sai-logo.png";
 
   async function handleDownloadPdfIdCard() {
     const doc = new jsPDF({
@@ -68,13 +69,23 @@ export function StudentIdCard({
     doc.setFillColor(20, 184, 166);
     doc.rect(0, 12.2, 86, 0.8, "F");
 
+    const logoData = await imageUrlToDataUrl(resolvedLogoUrl);
+    if (logoData) {
+      try {
+        doc.addImage(logoData, "PNG", 3.2, 1.6, 9.2, 9.2);
+      } catch {
+        // Ignore non-embeddable logo formats
+      }
+    }
+
+    const headerTextX = logoData ? 14.5 : 4;
     doc.setTextColor(255, 255, 255);
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.5);
-    doc.text(collegeName.toUpperCase(), 4, 6, { maxWidth: 68 });
+    doc.text(collegeName.toUpperCase(), headerTextX, 6, { maxWidth: 68 });
     doc.setFontSize(5.5);
     doc.setTextColor(153, 246, 228);
-    doc.text("STUDENT IDENTITY CARD", 4, 10);
+    doc.text("STUDENT IDENTITY CARD", headerTextX, 10);
 
     // Photo box
     doc.setDrawColor(203, 213, 225);
@@ -143,20 +154,14 @@ export function StudentIdCard({
         {/* Card Header */}
         <div className="bg-[#0b192c] text-white px-5 py-3.5 border-b-4 border-teal-500 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            {collegeLogoUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={collegeLogoUrl}
-                alt={collegeShortName}
-                loading="lazy"
-                decoding="async"
-                className="w-8 h-8 rounded-lg object-contain bg-white p-0.5 shrink-0"
-              />
-            ) : (
-              <div className="w-8 h-8 rounded-lg bg-teal-500/20 border border-teal-400/30 flex items-center justify-center shrink-0">
-                <QrCode className="w-4 h-4 text-teal-300" />
-              </div>
-            )}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={resolvedLogoUrl}
+              alt={collegeShortName}
+              loading="lazy"
+              decoding="async"
+              className="w-9 h-9 rounded-full object-contain shrink-0"
+            />
             <div className="min-w-0">
               <p className="font-display font-bold text-xs uppercase tracking-wide truncate">
                 {collegeName}

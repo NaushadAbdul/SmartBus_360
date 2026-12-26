@@ -2,9 +2,13 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CampusScan 360 — Smart College Barcode Attendance System",
+  title: "Amrita Sai — Smart Attendance & Bus Tracking System",
   description:
-    "Automated Code 128 barcode student registration, mobile camera attendance scanning, and live digital college attendance registers.",
+    "Amrita Sai Institute of Science & Technology automated Code 128 barcode attendance, digital registers, and live campus bus GPS tracking.",
+  icons: {
+    icon: "/amrita-sai-logo.png",
+    apple: "/amrita-sai-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

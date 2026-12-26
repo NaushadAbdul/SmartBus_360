@@ -2,10 +2,10 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "CampusScan 360 — Smart Attendance & Bus Tracker",
-    short_name: "CampusScan 360",
+    name: "Amrita Sai — Smart Attendance & Bus Tracker",
+    short_name: "Amrita Sai",
     description:
-      "Smart college barcode attendance, live digital registers, and real-time campus bus GPS tracking.",
+      "Amrita Sai smart college barcode attendance, live digital registers, and real-time campus bus GPS tracking.",
     start_url: "/",
     display: "standalone",
     background_color: "#0b192c",
@@ -13,9 +13,9 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     icons: [
       {
-        src: "/favicon.ico",
-        sizes: "any",
-        type: "image/x-icon",
+        src: "/amrita-sai-logo.png",
+        sizes: "256x256",
+        type: "image/png",
       },
     ],
   };

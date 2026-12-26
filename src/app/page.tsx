@@ -19,12 +19,15 @@ export default async function HomePage() {
       <header className="border-b border-white/10 bg-[#0b192c]/90 backdrop-blur">
         <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-teal-500/15 border border-teal-400/30 flex items-center justify-center">
-              <QrCode className="w-5 h-5 text-teal-300" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/amrita-sai-logo.webp"
+              alt="Amrita Sai Logo"
+              className="w-11 h-11 rounded-full object-contain shrink-0"
+            />
             <div>
-              <p className="font-display font-bold text-base tracking-tight">CampusScan 360</p>
-              <p className="text-xs text-slate-400">Smart College Attendance System</p>
+              <p className="font-display font-bold text-base tracking-tight">Amrita Sai</p>
+              <p className="text-xs text-slate-400">Institute of Science &amp; Technology • Paritala</p>
             </div>
           </div>
           <Link

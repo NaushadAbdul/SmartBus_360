@@ -21,7 +21,8 @@ export default async function StudentLayout({ children }: { children: React.Reac
   return (
     <DashboardShell
       profile={profile}
-      collegeName={settings?.college_name || "Smart College of Engineering & Technology"}
+      collegeName={settings?.college_name || "Amrita Sai"}
+      logoUrl={settings?.logo_url || "/amrita-sai-logo.webp"}
       portalLabel="Student Portal"
       navItems={STUDENT_NAV}
     >

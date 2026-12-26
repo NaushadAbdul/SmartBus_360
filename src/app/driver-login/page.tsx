@@ -12,7 +12,6 @@ import {
   Loader2,
   ArrowRight,
   ArrowLeft,
-  ShieldCheck,
 } from "lucide-react";
 
 export default function DriverLoginPage() {
@@ -85,19 +84,22 @@ export default function DriverLoginPage() {
       <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
         <div className="bg-[#0b192c] px-7 py-6 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-xl bg-teal-500/20 border border-teal-400/30 flex items-center justify-center">
-              <Bus className="w-6 h-6 text-teal-300" />
-            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/amrita-sai-logo.webp"
+              alt="Amrita Sai Logo"
+              className="w-11 h-11 rounded-full object-contain shrink-0"
+            />
             <div>
               <h1 className="font-display font-bold text-lg tracking-tight">
-                Bus Driver Sign In
+                Amrita Sai Driver
               </h1>
               <p className="text-xs text-slate-300">
-                Amrita Sai College Fleet (Bus 1 – 33)
+                College Bus Fleet (Bus 1 – 33)
               </p>
             </div>
           </div>
-          <ShieldCheck className="w-5 h-5 text-teal-400" />
+          <Bus className="w-5 h-5 text-teal-400" />
         </div>
 
         <div className="p-7 space-y-5">

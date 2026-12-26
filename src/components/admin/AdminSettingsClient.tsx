@@ -23,11 +23,10 @@ export function AdminSettingsClient({
   initialDepartments: Department[];
 }) {
   const [form, setForm] = useState({
-    college_name:
-      initialSettings?.college_name ?? "Smart College of Engineering & Technology",
-    college_short_name: initialSettings?.college_short_name ?? "SCET",
-    college_address: initialSettings?.college_address ?? "",
-    logo_url: initialSettings?.logo_url ?? "",
+    college_name: initialSettings?.college_name ?? "Amrita Sai",
+    college_short_name: initialSettings?.college_short_name ?? "Amrita Sai",
+    college_address: initialSettings?.college_address ?? "Paritala, Vijayawada",
+    logo_url: initialSettings?.logo_url ?? "/amrita-sai-logo.png",
     session_mode: initialSettings?.session_mode ?? ("SINGLE" as const),
     weekly_holidays: initialSettings?.weekly_holidays ?? [0],
   });

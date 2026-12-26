@@ -19,7 +19,7 @@ export default async function StudentReportsPage() {
   return (
     <StudentReportsClient
       collegeName={
-        ctx.collegeSettings?.college_name || "Smart College of Engineering & Technology"
+        ctx.collegeSettings?.college_name || "Amrita Sai"
       }
       student={{
         student_id: ctx.student.student_id,
