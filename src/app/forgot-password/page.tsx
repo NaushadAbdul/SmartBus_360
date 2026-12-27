@@ -37,16 +37,22 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b192c] via-[#13294b] to-[#0f2942] px-4 py-12">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 p-7 space-y-5">
+    <div className="min-h-screen flex items-center justify-center bg-[#faf9f6] px-4 py-12">
+      <div className="w-full max-w-md bg-white rounded-3xl shadow-[0_24px_60px_-15px_rgba(23,63,53,0.18)] border border-[#e6e3da] overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#173f35] via-[#246353] to-[#df6130]" />
+        <div className="p-7 space-y-5">
         <div>
           <Link
             href="/login"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-800 mb-4"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-[#173f35] mb-4"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             Back to Sign In
           </Link>
+          <p className="text-xs font-display font-extrabold tracking-tight mb-1">
+            <span className="text-[#173f35]">SMARTBUS</span>
+            <span className="text-[#df6130]">-360</span>
+          </p>
           <h1 className="font-display font-bold text-xl text-slate-900">Reset Password</h1>
           <p className="text-sm text-slate-500 mt-1">
             Enter your registered college email address to receive a password recovery link.
@@ -94,13 +100,14 @@ export default function ForgotPasswordPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] disabled:opacity-60 text-white font-semibold py-3 text-sm transition-colors cursor-pointer"
+              className="btn-pine w-full inline-flex items-center justify-center gap-2 rounded-xl disabled:opacity-60 text-white font-semibold py-3 text-sm cursor-pointer"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Send Reset Link
             </button>
           </form>
         )}
+        </div>
       </div>
     </div>
   );

@@ -28,9 +28,9 @@ const monoFont = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Amrita Sai — Smart Attendance & Bus Tracking System",
+  title: "SMARTBUS-360 — Smart College Bus & Attendance System",
   description:
-    "Amrita Sai Institute of Science & Technology automated Code 128 barcode attendance, digital registers, and live campus bus GPS tracking.",
+    "SMARTBUS-360 for Amrita Sai Institute of Science & Technology — automated Code 128 barcode attendance, digital registers, and live campus bus GPS tracking.",
   icons: {
     icon: "/amrita-sai-logo.png",
     apple: "/amrita-sai-logo.png",

@@ -293,8 +293,13 @@ function LoginContent() {
               />
             </div>
             <div>
-              <h1 className="font-display font-bold text-lg tracking-tight">Amrita Sai 360</h1>
-              <p className="text-xs text-emerald-100/90">Institutional Attendance &amp; Bus Portal</p>
+              <h1 className="font-display font-extrabold text-lg tracking-tight">
+                <span className="text-white">SMARTBUS</span>
+                <span className="text-[#ffb08f]">-360</span>
+              </h1>
+              <p className="text-xs text-emerald-100/90">
+                Amrita Sai Institutional Bus &amp; Attendance Portal
+              </p>
             </div>
           </div>
           <span className="p-2 rounded-xl bg-white/10 border border-white/15">

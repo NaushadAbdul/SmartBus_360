@@ -118,7 +118,10 @@ export function DashboardShell({
               />
             </div>
             <div className="min-w-0">
-              <p className="font-display font-bold text-sm text-white truncate">
+              <p className="font-display font-extrabold text-sm tracking-tight text-white truncate">
+                SMARTBUS<span className="text-[#ffb08f]">-360</span>
+              </p>
+              <p className="text-[11px] font-medium text-emerald-100/80 truncate">
                 {collegeName}
               </p>
               <p className="text-[10px] font-semibold text-[#ffb08f] uppercase tracking-widest mt-0.5">
@@ -259,8 +262,11 @@ export function DashboardShell({
                 <p className="text-[11px] font-bold uppercase tracking-widest text-[#df6130]">
                   {portalLabel}
                 </p>
-                <p className="text-sm font-display font-bold text-[#161b22] truncate">
-                  {collegeName}
+                <p className="text-sm font-display font-extrabold text-[#173f35] truncate">
+                  SMARTBUS<span className="text-[#df6130]">-360</span>{" "}
+                  <span className="font-medium text-xs text-slate-500">
+                    • {collegeName}
+                  </span>
                 </p>
               </div>
             </div>

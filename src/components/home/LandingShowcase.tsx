@@ -51,11 +51,12 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
                 className="w-10 h-10 rounded-full object-contain border border-[#173f35]/20 bg-white p-0.5 shrink-0 transition-transform duration-300 group-hover:scale-105 group-hover:rotate-3"
               />
               <div className="leading-tight">
-                <p className="font-display font-extrabold text-base sm:text-lg text-[#161b22] tracking-tight">
-                  Amrita Sai <span className="text-[#df6130]">360</span>
+                <p className="font-display font-extrabold text-base sm:text-lg tracking-tight">
+                  <span className="text-[#173f35]">SMARTBUS</span>
+                  <span className="text-[#df6130]">-360</span>
                 </p>
                 <p className="text-[11px] font-medium text-slate-500 hidden sm:block">
-                  Paritala • Fleet &amp; Barcode Attendance
+                  Amrita Sai Paritala • Fleet &amp; Barcode Attendance
                 </p>
               </div>
             </Link>
@@ -125,7 +126,10 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
                 className="inline-flex items-center gap-2 rounded-full bg-[#efede6] border border-[#e2dfd5] px-3.5 py-1.5 text-xs font-semibold text-[#173f35]"
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-[#173f35]" />
-                Intelligent College Fleet &amp; Attendance
+                <span>
+                  <strong className="text-[#173f35]">SMARTBUS</strong>
+                  <strong className="text-[#df6130]">-360</strong> • Intelligent College Fleet &amp; Attendance
+                </span>
               </motion.div>
 
               <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight leading-[1.07]">
@@ -508,7 +512,8 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
                 className="w-7 h-7 rounded-full object-contain bg-white border border-slate-200"
               />
               <span className="font-semibold text-[#161b22]">
-                Amrita Sai Institute of Science &amp; Technology • Paritala, Vijayawada
+                <span className="font-extrabold text-[#173f35]">SMARTBUS</span>
+                <span className="font-extrabold text-[#df6130]">-360</span> • Amrita Sai Institute of Science &amp; Technology • Paritala, Vijayawada
               </span>
             </div>
             <div className="flex items-center gap-5">

@@ -102,11 +102,13 @@ export default function DriverLoginPage() {
               />
             </div>
             <div>
-              <h1 className="font-display font-bold text-lg tracking-tight">
-                Amrita Sai Driver
+              <h1 className="font-display font-extrabold text-lg tracking-tight">
+                <span className="text-white">SMARTBUS</span>
+                <span className="text-[#ffb08f]">-360</span>{" "}
+                <span className="font-semibold text-emerald-100 text-base">Driver</span>
               </h1>
               <p className="text-xs text-emerald-100/90">
-                College Bus Fleet (Bus 1 – 33)
+                Amrita Sai College Bus Fleet (Bus 1 – 33)
               </p>
             </div>
           </div>
