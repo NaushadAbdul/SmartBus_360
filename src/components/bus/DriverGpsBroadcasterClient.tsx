@@ -3,7 +3,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
 import {
+  buildCollegeDirectionsUrl,
   CAMPUS_BUS_CORRIDORS,
+  getBusOriginForCode,
   getBusRouteForCode,
   parseBusCodeFromRouteLabel,
 } from "@/lib/utils/geo";
@@ -138,6 +140,20 @@ export function DriverGpsBroadcasterClient({
           b.bus_number === `BUS-${String(selectedBusCode).padStart(2, "0")}`
       ) ?? null,
     [buses, selectedBusCode]
+  );
+
+  const previewOrigin = useMemo(
+    () => getBusOriginForCode(selectedBusCode),
+    [selectedBusCode]
+  );
+
+  const directionsUrl = useMemo(
+    () =>
+      buildCollegeDirectionsUrl(
+        lastCoords?.lat ?? activeBus?.live_location?.lat ?? previewOrigin?.lat,
+        lastCoords?.lng ?? activeBus?.live_location?.lng ?? previewOrigin?.lng
+      ),
+    [activeBus?.live_location?.lat, activeBus?.live_location?.lng, lastCoords?.lat, lastCoords?.lng, previewOrigin?.lat, previewOrigin?.lng]
   );
 
   const stopBroadcastOnly = useCallback(async () => {
@@ -601,10 +617,25 @@ export function DriverGpsBroadcasterClient({
           </div>
         </div>
 
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-7 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+            <span className="font-semibold text-slate-800 truncate">
+              {routeName} &rarr; Amrita Sai Institute of Science and Technology
+            </span>
+            <a
+              href={directionsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200 px-2.5 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-100 shrink-0"
+            >
+              <MapPin className="w-3 h-3" />
+              Bus &rarr; College in Google Maps
+            </a>
+          </div>
           <LeafletBusMap
             buses={buses}
             selectedBusId={activeBus?.id}
+            previewOrigin={previewOrigin}
             focusSelected
             heightClass="h-[380px] sm:h-[480px]"
           />

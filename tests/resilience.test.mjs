@@ -333,6 +333,11 @@ test("Bus route lists match official Excel transport routes across Driver, Stude
   assert.ok(geoSrc.includes("Bus 21 — SWATHI CENTER"));
   assert.ok(geoSrc.includes("Bus 33 — PANJACENTER"));
   assert.ok(geoSrc.includes("getBusRouteForCode"));
+  assert.ok(geoSrc.includes("16.641044"));
+  assert.ok(geoSrc.includes("80.4019"));
+  assert.ok(geoSrc.includes("https://maps.app.goo.gl/twESB7VF28iD3jLQ6"));
+  assert.ok(geoSrc.includes("getBusOriginForCode"));
+  assert.ok(geoSrc.includes("buildCollegeDirectionsUrl"));
 
   const mig10 = fs.readFileSync(
     path.resolve("supabase/migrations/010_update_real_bus_routes.sql"),

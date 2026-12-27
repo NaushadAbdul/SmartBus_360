@@ -4,12 +4,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
 import {
+  buildCollegeDirectionsUrl,
   calculateDistanceKm,
   CAMPUS_BUS_CORRIDORS,
   COLLEGE_CAMPUS,
   estimateEtaMinutes,
   formatDistance,
+  getBusOriginForCode,
   getSignalAgeSeconds,
+  parseBusCodeFromLabel,
   parseBusCodeFromRouteLabel,
 } from "@/lib/utils/geo";
 import {
@@ -340,6 +343,32 @@ export function StudentBusTrackerClient({
     return { km, eta, label: targetPoint.label };
   }, [selectedBus, targetPoint]);
 
+  const previewOrigin = useMemo(() => {
+    if (selectedStopId && selectedBus) {
+      const stop = selectedBus.stops.find((s) => s.id === selectedStopId);
+      if (stop) {
+        return {
+          label: stop.stop_name,
+          lat: stop.lat,
+          lng: stop.lng,
+          busNumber: selectedBus.bus_number,
+        };
+      }
+    }
+    if (!selectedBus) return null;
+    const busCode = parseBusCodeFromLabel(selectedBus.bus_number, selectedBus.bus_code);
+    return getBusOriginForCode(busCode);
+  }, [selectedBus, selectedStopId]);
+
+  const directionsUrl = useMemo(
+    () =>
+      buildCollegeDirectionsUrl(
+        selectedBus?.live_location?.lat ?? previewOrigin?.lat,
+        selectedBus?.live_location?.lng ?? previewOrigin?.lng
+      ),
+    [previewOrigin?.lat, previewOrigin?.lng, selectedBus?.live_location?.lat, selectedBus?.live_location?.lng]
+  );
+
   const withinProximity = Boolean(
     proximityAlertEnabled &&
       distanceAndEta &&
@@ -559,12 +588,33 @@ export function StudentBusTrackerClient({
               buses={filteredBuses}
               selectedBusId={selectedBus?.id}
               studentLocation={studentLocation}
+              previewOrigin={!showAllBuses ? previewOrigin : null}
               focusSelected={!showAllBuses}
               onSelectBus={(id) => {
                 setSelectedBusId(id);
                 setShowAllBuses(false);
               }}
             />
+
+            {selectedBus && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
+                <span className="font-semibold text-slate-800 truncate">
+                  {previewOrigin
+                    ? `${previewOrigin.busNumber ? `${previewOrigin.busNumber} • ` : ""}${previewOrigin.label}`
+                    : selectedBus.route_name}{" "}
+                  &rarr; Amrita Sai College (Paritala)
+                </span>
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 rounded-lg bg-teal-50 border border-teal-200 px-2.5 py-1 text-[11px] font-bold text-teal-800 hover:bg-teal-100 shrink-0"
+                >
+                  <MapPin className="w-3 h-3" />
+                  Bus &rarr; College in Google Maps
+                </a>
+              </div>
+            )}
 
             {selectedBus && (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">

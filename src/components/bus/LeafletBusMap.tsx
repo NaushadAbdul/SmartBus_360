@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from "react";
 import "leaflet/dist/leaflet.css";
-import { COLLEGE_CAMPUS } from "@/lib/utils/geo";
+import { buildCollegeDirectionsUrl, COLLEGE_CAMPUS } from "@/lib/utils/geo";
 import type { BusWithRelations } from "@/types/database";
 
 const DEFAULT_CAMPUS_CENTER: [number, number] = [
@@ -10,10 +10,18 @@ const DEFAULT_CAMPUS_CENTER: [number, number] = [
   COLLEGE_CAMPUS.lng,
 ];
 
+export interface PreviewRouteOrigin {
+  label: string;
+  lat: number;
+  lng: number;
+  busNumber?: string;
+}
+
 interface LeafletBusMapProps {
   buses: BusWithRelations[];
   selectedBusId?: string | null;
   studentLocation?: { lat: number; lng: number } | null;
+  previewOrigin?: PreviewRouteOrigin | null;
   focusSelected?: boolean;
   heightClass?: string;
   onSelectBus?: (busId: string) => void;
@@ -26,6 +34,7 @@ export function LeafletBusMap({
   buses,
   selectedBusId,
   studentLocation,
+  previewOrigin,
   focusSelected = true,
   heightClass = "h-[380px] sm:h-[460px]",
   onSelectBus,
@@ -100,22 +109,53 @@ export function LeafletBusMap({
     group.clearLayers();
     const boundsPoints: [number, number][] = [DEFAULT_CAMPUS_CENTER];
 
-    // College Destination Pin: Amrita Sai Institute of Science & Technology, Paritala
+    // College Destination Pin: Amrita Sai Institute of Science and Technology, Paritala
     const campusIcon = L.divIcon({
       className: "",
       html: `<div style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;background:#0b192c;color:#fff;border:2px solid #2dd4bf;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.35);transform:translate(-50%,-50%);">
-        <span>COLLEGE (PARITALA)</span>
+        <span>AMRITA SAI COLLEGE</span>
       </div>`,
       iconSize: [0, 0],
     });
     L.marker(DEFAULT_CAMPUS_CENTER, { icon: campusIcon, zIndexOffset: 200 })
       .bindPopup(
-        `<div style="font-family:sans-serif;font-size:12px;">
+        `<div style="font-family:sans-serif;font-size:12px;max-width:230px;">
           <strong>${COLLEGE_CAMPUS.name}</strong><br/>
-          ${COLLEGE_CAMPUS.place}
+          ${COLLEGE_CAMPUS.place}<br/>
+          <a href="${COLLEGE_CAMPUS.googleMapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:700;text-decoration:underline;display:inline-block;margin-top:4px;">Open in Google Maps &rarr;</a>
         </div>`
       )
       .addTo(group);
+
+    // Draw selected stop/bus origin pin and direct path to Amrita Sai College when clicked/selected
+    if (previewOrigin) {
+      const originPoint: [number, number] = [previewOrigin.lat, previewOrigin.lng];
+      boundsPoints.push(originPoint);
+
+      L.polyline([originPoint, DEFAULT_CAMPUS_CENTER], {
+        color: "#0f766e",
+        weight: 3.5,
+        opacity: 0.78,
+        dashArray: "7 6",
+      }).addTo(group);
+
+      const previewIcon = L.divIcon({
+        className: "",
+        html: `<div style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;background:#0f766e;color:#fff;border:2px solid #fff;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.35);transform:translate(-50%,-50%);">
+          <span>${previewOrigin.busNumber ? `${previewOrigin.busNumber} • ` : ""}${previewOrigin.label}</span>
+        </div>`,
+        iconSize: [0, 0],
+      });
+      L.marker(originPoint, { icon: previewIcon, zIndexOffset: 450 })
+        .bindPopup(
+          `<div style="font-family:sans-serif;font-size:12px;">
+            <strong>${previewOrigin.busNumber ? `${previewOrigin.busNumber} — ` : ""}${previewOrigin.label}</strong><br/>
+            Route to Amrita Sai College, Paritala<br/>
+            <a href="${buildCollegeDirectionsUrl(previewOrigin.lat, previewOrigin.lng)}" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:700;text-decoration:underline;display:inline-block;margin-top:4px;">Directions to College &rarr;</a>
+          </div>`
+        )
+        .addTo(group);
+    }
 
     const visibleBuses =
       focusSelected && selectedBusId
@@ -198,6 +238,16 @@ export function LeafletBusMap({
         const loc = bus.live_location;
         boundsPoints.push([loc.lat, loc.lng]);
         const isLive = bus.trip_status === "ON_ROUTE";
+
+        // Draw live route line from current bus location to Amrita Sai College
+        if (isLive) {
+          L.polyline([[loc.lat, loc.lng], DEFAULT_CAMPUS_CENTER], {
+            color: bus.id === selectedBusId || visibleBuses.length === 1 ? "#0284c7" : "#64748b",
+            weight: bus.id === selectedBusId || visibleBuses.length === 1 ? 4 : 2,
+            opacity: 0.72,
+            dashArray: "6 6",
+          }).addTo(group);
+        }
         const capacity = bus.capacity ?? 50;
         const boarded = bus.boarded_count ?? 0;
         const isFull = boarded >= capacity;
@@ -255,11 +305,17 @@ export function LeafletBusMap({
       }
       hasFittedRef.current = true;
     }
-  }, [buses, focusSelected, selectedBusId, studentLocation]);
+  }, [buses, focusSelected, previewOrigin, selectedBusId, studentLocation]);
 
   useEffect(() => {
     hasFittedRef.current = false;
-  }, [selectedBusId, focusSelected]);
+  }, [
+    selectedBusId,
+    focusSelected,
+    previewOrigin?.lat,
+    previewOrigin?.lng,
+    previewOrigin?.label,
+  ]);
 
   return (
     <div

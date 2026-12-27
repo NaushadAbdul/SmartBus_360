@@ -1,9 +1,67 @@
 export const COLLEGE_CAMPUS = {
-  name: "Amrita Sai Institute of Science & Technology",
-  place: "Paritala, Vijayawada",
-  lat: 16.6135,
-  lng: 80.4255,
+  name: "Amrita Sai Institute of Science and Technology",
+  place: "Gani Atukuru Road, Bathinapadu, Paritala, Vijayawada, AP 521180",
+  lat: 16.641044,
+  lng: 80.4019,
+  googleMapsUrl: "https://maps.app.goo.gl/twESB7VF28iD3jLQ6",
 } as const;
+
+export const ROSTER_BUS_ORIGIN_COORDS: Readonly<
+  Record<number, { label: string; lat: number; lng: number }>
+> = {
+  3: { label: "KESARAPALLI", lat: 16.5208, lng: 80.777 },
+  4: { label: "Paritala", lat: 16.659, lng: 80.4093 },
+  7: { label: "Gattu Bhimavaram (Nandigama)", lat: 16.7717, lng: 80.2856 },
+  8: { label: "VEMULAPALLI", lat: 16.633, lng: 80.346 },
+  12: { label: "VELADIKOTHAPALEM", lat: 16.6323, lng: 80.2315 },
+  13: { label: "Ganginenipalem", lat: 16.7552, lng: 80.5216 },
+  14: { label: "Sivapuram", lat: 16.715, lng: 80.365 },
+  15: { label: "Vatsavai", lat: 16.8176, lng: 80.3798 },
+  16: { label: "KONDAPALLI", lat: 16.6183, lng: 80.5411 },
+  17: { label: "Nunna", lat: 16.5763, lng: 80.6854 },
+  18: { label: "BADRI RAJ PALEM", lat: 16.495, lng: 80.665 },
+  19: { label: "VUYYURU", lat: 16.3667, lng: 80.85 },
+  20: { label: "CHANDRALA", lat: 16.7625, lng: 80.64 },
+  21: { label: "SWATHI CENTER", lat: 16.5283, lng: 80.5956 },
+  22: { label: "Gottumukkala", lat: 16.6961, lng: 80.4122 },
+  23: { label: "NUTHAKKI", lat: 16.4124, lng: 80.6424 },
+  24: { label: "GANAPAVARAM", lat: 16.525, lng: 80.585 },
+  25: { label: "Cherukumapalem", lat: 16.73, lng: 80.295 },
+  26: { label: "Thulluru Route", lat: 16.5016, lng: 80.3929 },
+  27: { label: "Jayanthi", lat: 16.8188, lng: 80.4395 },
+  28: { label: "PEDDAPURAM", lat: 16.725, lng: 80.34 },
+  29: { label: "ROUTE: THAKKELAPADU", lat: 16.885, lng: 80.115 },
+  30: { label: "MANGALAGIRI", lat: 16.4308, lng: 80.5682 },
+  31: { label: "TENALI", lat: 16.2367, lng: 80.6475 },
+  32: { label: "KONDAPETA", lat: 16.705, lng: 80.235 },
+  33: { label: "PANJACENTER", lat: 16.515, lng: 80.625 },
+} as const;
+
+export function getBusOriginForCode(
+  busCode: number | null | undefined
+): { label: string; lat: number; lng: number; busNumber: string } | null {
+  if (!busCode || !ROSTER_BUS_ORIGIN_COORDS[busCode]) return null;
+  const origin = ROSTER_BUS_ORIGIN_COORDS[busCode];
+  return {
+    ...origin,
+    busNumber: `BUS-${String(busCode).padStart(2, "0")}`,
+  };
+}
+
+export function buildCollegeDirectionsUrl(
+  originLat?: number | null,
+  originLng?: number | null
+): string {
+  if (
+    typeof originLat === "number" &&
+    typeof originLng === "number" &&
+    Number.isFinite(originLat) &&
+    Number.isFinite(originLng)
+  ) {
+    return `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${COLLEGE_CAMPUS.lat},${COLLEGE_CAMPUS.lng}&travelmode=driving`;
+  }
+  return COLLEGE_CAMPUS.googleMapsUrl;
+}
 
 export const ROSTER_BUS_ROUTES: Readonly<Record<number, string>> = {
   3: "Bus 3 — KESARAPALLI",
