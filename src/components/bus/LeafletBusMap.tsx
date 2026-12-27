@@ -112,15 +112,19 @@ export function LeafletBusMap({
     // College Destination Pin: Amrita Sai Institute of Science and Technology, Paritala
     const campusIcon = L.divIcon({
       className: "",
-      html: `<div style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;background:#0b192c;color:#fff;border:2px solid #2dd4bf;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.35);transform:translate(-50%,-50%);">
+      html: `<div style="display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 5px;border-radius:9999px;background:#0b192c;color:#fff;border:2px solid #2dd4bf;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.38);transform:translate(-50%,-50%);">
+        <img src="/amrita-sai-logo.webp" alt="Amrita Sai" style="width:20px;height:20px;border-radius:9999px;object-fit:cover;background:#fff;flex-shrink:0;" />
         <span>AMRITA SAI COLLEGE</span>
       </div>`,
       iconSize: [0, 0],
     });
     L.marker(DEFAULT_CAMPUS_CENTER, { icon: campusIcon, zIndexOffset: 200 })
       .bindPopup(
-        `<div style="font-family:sans-serif;font-size:12px;max-width:230px;">
-          <strong>${COLLEGE_CAMPUS.name}</strong><br/>
+        `<div style="font-family:sans-serif;font-size:12px;max-width:240px;">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+            <img src="/amrita-sai-logo.webp" alt="Amrita Sai Logo" style="width:28px;height:28px;border-radius:9999px;object-fit:cover;border:1px solid #cbd5e1;" />
+            <strong>${COLLEGE_CAMPUS.name}</strong>
+          </div>
           ${COLLEGE_CAMPUS.place}<br/>
           <a href="${COLLEGE_CAMPUS.googleMapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#0f766e;font-weight:700;text-decoration:underline;display:inline-block;margin-top:4px;">Open in Google Maps &rarr;</a>
         </div>`
@@ -141,7 +145,8 @@ export function LeafletBusMap({
 
       const previewIcon = L.divIcon({
         className: "",
-        html: `<div style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:9999px;background:#0f766e;color:#fff;border:2px solid #fff;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.35);transform:translate(-50%,-50%);">
+        html: `<div style="display:inline-flex;align-items:center;gap:6px;padding:4px 11px 4px 5px;border-radius:9999px;background:#0f766e;color:#fff;border:2px solid #fff;font-size:11px;font-weight:800;white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,0.38);transform:translate(-50%,-50%);">
+          <span style="display:inline-flex;align-items:center;justify-content:center;background:rgba(255,255,255,0.22);border-radius:9999px;padding:3px;">${BUS_SVG}</span>
           <span>${previewOrigin.busNumber ? `${previewOrigin.busNumber} • ` : ""}${previewOrigin.label}</span>
         </div>`,
         iconSize: [0, 0],
