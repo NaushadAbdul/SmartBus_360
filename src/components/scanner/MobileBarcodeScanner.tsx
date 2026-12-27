@@ -1021,7 +1021,7 @@ export function MobileBarcodeScanner({
           <p className="text-sm text-slate-500 mt-1">
             Official Server Date:{" "}
             <span className="font-mono font-semibold text-slate-700">{currentDateIST}</span>{" "}
-            (Asia/Kolkata) • Scan via Camera, Upload/Paste Barcode Image, or Enter ID
+            • Scan via Camera, Upload/Paste Barcode Image, or Enter ID
           </p>
         </div>
 

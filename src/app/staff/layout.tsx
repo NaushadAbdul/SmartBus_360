@@ -19,9 +19,6 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   if (profile.role === "ADMIN" || perms?.can_view_attendance) {
     navItems.push({ label: "Attendance Records", href: "/staff/attendance", icon: "attendance" });
   }
-  if (profile.role === "ADMIN" || perms?.can_broadcast_bus) {
-    navItems.push({ label: "Bus GPS Broadcaster", href: "/staff/bus-tracker", icon: "bus" });
-  }
 
   return (
     <DashboardShell

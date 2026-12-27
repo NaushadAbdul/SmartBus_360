@@ -153,8 +153,7 @@ export function AdminDashboardClient({
             Live institutional attendance telemetry for{" "}
             <span className="font-mono font-semibold text-slate-700">
               {initialMetrics.todayDate}
-            </span>{" "}
-            (Asia/Kolkata)
+            </span>
           </p>
         </div>
 
