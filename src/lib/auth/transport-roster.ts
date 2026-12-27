@@ -30,6 +30,10 @@ export function extractNormRegFromEmail(email: string): string {
   return normalizeRegNo(localPart);
 }
 
+export function getAllStaticTransportRoster(): TransportRosterEntry[] {
+  return STATIC_ROSTER;
+}
+
 export function lookupStaticTransportStudentByEmail(
   email: string
 ): TransportRosterEntry | null {

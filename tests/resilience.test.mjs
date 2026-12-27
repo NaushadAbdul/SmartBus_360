@@ -253,3 +253,16 @@ test("TransportHelpWidget integrates WhatsApp and Call popup for +91 94907 97533
     "Student dashboard bus card must only show ON_ROUTE live buses and hide stopped buses"
   );
 });
+
+test("Individual bus attendance sheet API and Admin/Staff pages are wired", () => {
+  const apiSrc = fs.readFileSync(
+    path.resolve("src/app/api/bus-attendance/route.ts"),
+    "utf8"
+  );
+  assert.ok(apiSrc.includes('requireApiRole(["ADMIN", "STAFF"])'));
+  assert.ok(fs.existsSync(path.resolve("src/app/admin/bus-attendance/page.tsx")));
+  assert.ok(fs.existsSync(path.resolve("src/app/staff/bus-attendance/page.tsx")));
+  assert.ok(
+    fs.existsSync(path.resolve("src/components/attendance/BusAttendanceSheetClient.tsx"))
+  );
+});

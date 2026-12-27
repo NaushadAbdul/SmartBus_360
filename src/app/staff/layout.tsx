@@ -12,6 +12,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   const navItems: NavItem[] = [
     { label: "Dashboard", href: "/staff/dashboard", icon: "dashboard" },
     { label: "Bus Tracker", href: "/staff/live-buses", icon: "bus" },
+    { label: "Bus Attendance Sheet", href: "/staff/bus-attendance", icon: "register" },
   ];
   if (profile.role === "ADMIN" || perms?.can_scan) {
     navItems.push({ label: "Scan Attendance", href: "/staff/scan-attendance", icon: "scan" });
