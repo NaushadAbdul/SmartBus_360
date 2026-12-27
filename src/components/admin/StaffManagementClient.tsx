@@ -293,7 +293,7 @@ export function StaffManagementClient({ initialStaff }: { initialStaff: Profile[
             className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white font-semibold py-2.5 text-sm cursor-pointer"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            Create Staff Account
+            {accountRole === "DRIVER" ? "Create Driver Account" : "Create Staff Account"}
           </button>
         </form>
 
