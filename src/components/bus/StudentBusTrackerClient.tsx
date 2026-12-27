@@ -5,10 +5,12 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
 import {
   calculateDistanceKm,
+  CAMPUS_BUS_CORRIDORS,
   COLLEGE_CAMPUS,
   estimateEtaMinutes,
   formatDistance,
   getSignalAgeSeconds,
+  parseBusCodeFromRouteLabel,
 } from "@/lib/utils/geo";
 import {
   Bus,
@@ -25,19 +27,6 @@ import {
   Users,
 } from "lucide-react";
 import type { BusLiveLocation, BusTripStatus, BusWithRelations } from "@/types/database";
-
-const CORRIDOR_FILTERS = [
-  "ALL",
-  "Nandigama",
-  "Jaggayyapeta",
-  "Chilakallu",
-  "Gollapudi",
-  "Ibrahimpatnam",
-  "Bhavanipuram",
-  "Singh Nagar",
-  "Chittinagar",
-  "Mangalagiri",
-];
 
 function playProximityChime() {
   try {
@@ -117,11 +106,17 @@ export function StudentBusTrackerClient({
   const userPickedBusRef = useRef(false);
 
   const filteredBuses = useMemo(() => {
+    const targetBusCode =
+      corridorFilter === "ALL" ? null : parseBusCodeFromRouteLabel(corridorFilter);
     const list =
       corridorFilter === "ALL"
         ? buses
-        : buses.filter((b) =>
-            b.route_name.toLowerCase().includes(corridorFilter.toLowerCase())
+        : buses.filter(
+            (b) =>
+              b.route_name.toLowerCase().includes(corridorFilter.toLowerCase()) ||
+              (targetBusCode !== null &&
+                (b.bus_code === targetBusCode ||
+                  b.bus_number === `BUS-${String(targetBusCode).padStart(2, "0")}`))
           );
 
     return [...list].sort((a, b) => {
@@ -446,22 +441,32 @@ export function StudentBusTrackerClient({
         </div>
       </div>
 
-      {/* Corridor Filter Bar (Lets students compare multiple buses on the same route!) */}
-      <div className="flex flex-wrap items-center gap-1.5">
-        {CORRIDOR_FILTERS.map((corridor) => (
-          <button
-            key={corridor}
-            type="button"
-            onClick={() => setCorridorFilter(corridor)}
-            className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
-              corridorFilter === corridor
-                ? "bg-[#13294b] text-white"
-                : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {corridor === "ALL" ? `All Corridors (${buses.length})` : corridor}
-          </button>
-        ))}
+      {/* Route Filter Bar (Lets students filter & compare buses by route) */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setCorridorFilter("ALL")}
+          className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+            corridorFilter === "ALL"
+              ? "bg-[#13294b] text-white"
+              : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+          }`}
+        >
+          All Routes ({buses.length})
+        </button>
+        <select
+          aria-label="Filter buses by route"
+          value={corridorFilter}
+          onChange={(e) => setCorridorFilter(e.target.value)}
+          className="rounded-xl border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-800 max-w-full sm:min-w-[260px]"
+        >
+          <option value="ALL">Select Bus Route (All Routes)</option>
+          {CAMPUS_BUS_CORRIDORS.map((corridor) => (
+            <option key={corridor} value={corridor}>
+              {corridor}
+            </option>
+          ))}
+        </select>
       </div>
 
       {withinProximity && distanceAndEta && (

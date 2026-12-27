@@ -4,7 +4,7 @@ import { requireApiRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { generateBusDeviceKey } from "@/lib/data/buses";
 import { busLocationPingSchema } from "@/lib/validators/schemas";
-import { CAMPUS_BUS_CORRIDORS } from "@/lib/utils/geo";
+import { getBusRouteForCode } from "@/lib/utils/geo";
 import { checkRateLimitAsync } from "@/lib/utils/rate-limit";
 import { tracedApiHandler } from "@/lib/observability/telemetry";
 
@@ -60,9 +60,7 @@ async function resolveOrProvisionBusByCode(
 
     if (existing) return existing;
 
-    const fallbackRoute =
-      defaults?.route_name?.trim() ||
-      CAMPUS_BUS_CORRIDORS[(busCode - 1) % CAMPUS_BUS_CORRIDORS.length];
+    const fallbackRoute = getBusRouteForCode(busCode, defaults?.route_name);
 
     const { data: created } = await admin
       .from("buses")

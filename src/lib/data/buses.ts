@@ -3,6 +3,7 @@ import crypto from "node:crypto";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
 import { getISTDateString, getISTMidnightUtcIso } from "@/lib/utils/ist-date";
+import { getBusRouteForCode, parseBusCodeFromLabel } from "@/lib/utils/geo";
 import type { Bus, BusLiveLocation, BusStop, BusWithRelations } from "@/types/database";
 
 export function generateBusDeviceKey(): string {
@@ -182,8 +183,10 @@ export async function getBusFleet(options?: {
   const merged: BusWithRelations[] = typedBuses.map((b) => {
     const wasStale = staleSet.has(b.id);
     const effectiveStatus = wasStale ? "IDLE" : b.trip_status;
+    const busCode = parseBusCodeFromLabel(b.bus_number, b.bus_code);
     return {
       ...b,
+      route_name: getBusRouteForCode(busCode, b.route_name),
       trip_status: effectiveStatus,
       start_lat: wasStale ? null : b.start_lat,
       start_lng: wasStale ? null : b.start_lng,

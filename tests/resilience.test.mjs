@@ -325,3 +325,24 @@ test("Single-device student login lock and local-scoped auto-logout are enforced
   assert.ok(studentApiSrc.includes("export async function POST"));
   assert.ok(studentApiSrc.includes("active_device_token: null"));
 });
+
+test("Bus route lists match official Excel transport routes across Driver, Student, and DB migrations", () => {
+  const geoSrc = fs.readFileSync(path.resolve("src/lib/utils/geo.ts"), "utf8");
+  assert.ok(geoSrc.includes("Bus 3 — KESARAPALLI"));
+  assert.ok(geoSrc.includes("Bus 14 — Sivapuram"));
+  assert.ok(geoSrc.includes("Bus 21 — SWATHI CENTER"));
+  assert.ok(geoSrc.includes("Bus 33 — PANJACENTER"));
+  assert.ok(geoSrc.includes("getBusRouteForCode"));
+
+  const mig10 = fs.readFileSync(
+    path.resolve("supabase/migrations/010_update_real_bus_routes.sql"),
+    "utf8"
+  );
+  assert.ok(mig10.includes("Bus 3 — KESARAPALLI"));
+  assert.ok(mig10.includes("Bus 29 — ROUTE: THAKKELAPADU"));
+  assert.ok(mig10.includes("Bus 33 — PANJACENTER"));
+  assert.ok(mig10.includes("ON CONFLICT (bus_number) DO UPDATE"));
+
+  const busesSrc = fs.readFileSync(path.resolve("src/lib/data/buses.ts"), "utf8");
+  assert.ok(busesSrc.includes("getBusRouteForCode"));
+});

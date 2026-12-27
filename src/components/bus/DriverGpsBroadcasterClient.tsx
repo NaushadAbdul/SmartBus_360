@@ -2,7 +2,11 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
-import { CAMPUS_BUS_CORRIDORS } from "@/lib/utils/geo";
+import {
+  CAMPUS_BUS_CORRIDORS,
+  getBusRouteForCode,
+  parseBusCodeFromRouteLabel,
+} from "@/lib/utils/geo";
 import {
   Bus,
   Radio,
@@ -40,7 +44,7 @@ export function DriverGpsBroadcasterClient({
     if (assigned?.bus_code) return assigned.bus_code;
     const numMatch = assigned?.bus_number.match(/\d+/);
     if (numMatch) return Math.min(33, Math.max(1, Number(numMatch[0])));
-    return 1;
+    return 3;
   }, [currentUserId, initialBuses]);
 
   const [selectedBusCode, setSelectedBusCode] = useState<number>(defaultBusCode);
@@ -50,9 +54,14 @@ export function DriverGpsBroadcasterClient({
     }
     return "";
   });
-  const [routeName, setRouteName] = useState<string>(
-    CAMPUS_BUS_CORRIDORS[(defaultBusCode - 1) % CAMPUS_BUS_CORRIDORS.length]
-  );
+  const [routeName, setRouteName] = useState<string>(() => {
+    const match = initialBuses.find(
+      (b) =>
+        b.bus_code === defaultBusCode ||
+        b.bus_number === `BUS-${String(defaultBusCode).padStart(2, "0")}`
+    );
+    return getBusRouteForCode(defaultBusCode, match?.route_name);
+  });
   const [broadcasting, setBroadcasting] = useState(false);
   const [startingGps, setStartingGps] = useState(false);
   const [pingsSent, setPingsSent] = useState(0);
@@ -88,12 +97,25 @@ export function DriverGpsBroadcasterClient({
         b.bus_code === num ||
         b.bus_number === `BUS-${String(num).padStart(2, "0")}`
     );
-    setRouteName(
-      match?.route_name ||
-        CAMPUS_BUS_CORRIDORS[(num - 1) % CAMPUS_BUS_CORRIDORS.length]
-    );
+    setRouteName(getBusRouteForCode(num, match?.route_name));
     if (match?.driver_phone && !driverPhone) {
       setDriverPhone(match.driver_phone);
+    }
+  }
+
+  function handleSelectRoute(nextRoute: string) {
+    setRouteName(nextRoute);
+    const parsedNum = parseBusCodeFromRouteLabel(nextRoute);
+    if (parsedNum !== null) {
+      setSelectedBusCode(parsedNum);
+      const match = buses.find(
+        (b) =>
+          b.bus_code === parsedNum ||
+          b.bus_number === `BUS-${String(parsedNum).padStart(2, "0")}`
+      );
+      if (match?.driver_phone && !driverPhone) {
+        setDriverPhone(match.driver_phone);
+      }
     }
   }
 
@@ -481,7 +503,7 @@ export function DriverGpsBroadcasterClient({
               id="driver-route"
               disabled={broadcasting}
               value={routeName}
-              onChange={(e) => setRouteName(e.target.value)}
+              onChange={(e) => handleSelectRoute(e.target.value)}
               className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-semibold text-slate-800"
             >
               {CAMPUS_BUS_CORRIDORS.map((r) => (
@@ -489,9 +511,9 @@ export function DriverGpsBroadcasterClient({
                   {r}
                 </option>
               ))}
-              {!CAMPUS_BUS_CORRIDORS.includes(
-                routeName as (typeof CAMPUS_BUS_CORRIDORS)[number]
-              ) && <option value={routeName}>{routeName}</option>}
+              {!CAMPUS_BUS_CORRIDORS.includes(routeName) && (
+                <option value={routeName}>{routeName}</option>
+              )}
             </select>
           </div>
 
