@@ -12,7 +12,6 @@ import {
   Bus,
   MapPin,
   Radio,
-  CheckCircle2,
   Lock,
   Clock,
   Users,
@@ -332,27 +331,6 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
                     <p className="font-display font-bold text-xs text-[#161b22]">Live GPS</p>
                     <p className="text-[11px] font-medium text-slate-500">
                       Bus 01 – 33 Active Fleet
-                    </p>
-                  </div>
-                </motion.div>
-
-                {/* Bottom-Left Floating Accuracy Card */}
-                <motion.div
-                  initial={{ opacity: 0, y: 12 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, delay: 0.45, ease: EASE_OUT }}
-                  whileHover={{ y: -3, scale: 1.02 }}
-                  className="sm:absolute sm:-bottom-5 sm:-left-4 mt-2.5 sm:mt-0 rounded-2xl bg-white/95 backdrop-blur-sm border border-[#e5e2d9] px-4 py-3 shadow-lg shadow-slate-900/10 flex items-center gap-3 cursor-default"
-                >
-                  <span className="w-9 h-9 rounded-full bg-[#173f35]/10 flex items-center justify-center shrink-0">
-                    <CheckCircle2 className="w-4 h-4 text-[#173f35]" />
-                  </span>
-                  <div>
-                    <p className="font-display font-extrabold text-sm text-[#161b22] tabular-nums">
-                      99.8%
-                    </p>
-                    <p className="text-[11px] font-medium text-slate-500">
-                      Code 128 Scan Accuracy
                     </p>
                   </div>
                 </motion.div>
