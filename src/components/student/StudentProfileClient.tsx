@@ -60,15 +60,23 @@ export function StudentProfileClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
-      const json = await res.json();
-      if (!res.ok) {
-        setError(json.error || "Failed to update profile.");
+      const json = (await res.json()) as {
+        error?: string;
+        issues?: Record<string, string[] | undefined>;
+        student?: Student;
+      };
+      if (!res.ok || !json.student) {
+        const firstIssue = json.issues
+          ? Object.values(json.issues).flat().find(Boolean)
+          : null;
+        setError(firstIssue || json.error || "Failed to update profile.");
       } else {
+        const updated = json.student;
         setStudent((prev) => ({
-          ...json.student,
-          bus_number: json.student.bus_number ?? prev.bus_number ?? null,
-          bus_route: json.student.bus_route ?? prev.bus_route ?? null,
-          bus_stop: json.student.bus_stop ?? prev.bus_stop ?? null,
+          ...updated,
+          bus_number: updated.bus_number ?? prev.bus_number ?? null,
+          bus_route: updated.bus_route ?? prev.bus_route ?? null,
+          bus_stop: updated.bus_stop ?? prev.bus_stop ?? null,
         }));
         setEditing(false);
         setMessage("Your profile information has been updated.");
@@ -126,94 +134,54 @@ export function StudentProfileClient({
             <AlertCircle className="w-5 h-5 text-amber-600 shrink-0" />
             <span>
               Auto-created from your <span className="font-mono">@amritasai.org.in</span> login.
-              Click <strong>Edit Profile</strong> to verify your details &amp; add your Phone Number.
+              Tap the edit icon in the banner to verify your details &amp; add your Phone Number.
             </span>
           </div>
         )}
 
-        {/* Reference-Styled Student Profile Card */}
+        {/* Website Forest-Pine & Terracotta Profile Card */}
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-          className="rounded-3xl bg-white border border-slate-200/90 shadow-[0_20px_50px_-20px_rgba(11,67,184,0.2)] overflow-hidden"
+          className="card-premium rounded-3xl overflow-hidden"
         >
-          {/* Royal Cobalt Banner with Subtle AMRITA SAI Campus Building Silhouette */}
-          <div className="relative bg-gradient-to-r from-[#07369e] via-[#0d4cd3] to-[#1a62f0] px-6 sm:px-8 pt-7 pb-10 text-white overflow-hidden">
-            {/* Decorative dot clusters matching reference top corners */}
-            <div
-              className="pointer-events-none absolute top-3 left-3 w-16 h-12 opacity-25"
-              style={{
-                backgroundImage: "radial-gradient(#ffffff 1.4px, transparent 1.4px)",
-                backgroundSize: "8px 8px",
-              }}
-            />
-            <div
-              className="pointer-events-none absolute top-3 right-3 w-16 h-12 opacity-25"
-              style={{
-                backgroundImage: "radial-gradient(#ffffff 1.4px, transparent 1.4px)",
-                backgroundSize: "8px 8px",
-              }}
-            />
-
-            {/* Architectural AMRITA SAI campus building illustration backdrop on right */}
-            <svg
-              viewBox="0 0 420 180"
+          {/* Deep Forest Pine Banner with Real AMRITA SAI Campus Photo Background */}
+          <div className="relative bg-gradient-to-r from-[#0f2b24] via-[#173f35] to-[#235447] px-6 sm:px-8 pt-7 pb-11 text-white overflow-hidden">
+            {/* Real AMRITA SAI Campus Building Background at Low Opacity */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/amrita-sai-campus.webp"
+              alt=""
               aria-hidden="true"
-              className="pointer-events-none hidden md:block absolute right-4 bottom-1 w-[360px] h-auto opacity-20 select-none"
-            >
-              <rect x="40" y="54" width="340" height="118" rx="4" fill="#ffffff" />
-              <rect x="148" y="34" width="124" height="138" rx="4" fill="#e2ebff" />
-              <rect x="164" y="42" width="92" height="16" rx="2" fill="#0d4cd3" opacity="0.55" />
-              <text
-                x="210"
-                y="54"
-                textAnchor="middle"
-                fill="#ffffff"
-                fontSize="11"
-                fontWeight="800"
-                letterSpacing="1.5"
-              >
-                AMRITA SAI
-              </text>
-              {/* Windows grid */}
-              {[58, 86, 114, 294, 322, 350].map((x) =>
-                [74, 102, 130].map((y) => (
-                  <rect
-                    key={`${x}-${y}`}
-                    x={x}
-                    y={y}
-                    width="16"
-                    height="18"
-                    rx="2"
-                    fill="#0938a4"
-                    opacity="0.5"
-                  />
-                ))
-              )}
-              {[164, 192, 220, 244].map((x) =>
-                [78, 106].map((y) => (
-                  <rect
-                    key={`c-${x}-${y}`}
-                    x={x}
-                    y={y}
-                    width="14"
-                    height="18"
-                    rx="2"
-                    fill="#0938a4"
-                    opacity="0.55"
-                  />
-                ))
-              )}
-              {/* Campus portico */}
-              <rect x="184" y="132" width="52" height="40" rx="2" fill="#0938a4" opacity="0.65" />
-            </svg>
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover object-center opacity-20 mix-blend-luminosity select-none"
+            />
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0f2b24]/90 via-[#173f35]/70 to-[#173f35]/40"
+            />
 
-            <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0">
-                {/* Circular Avatar + Green Online Indicator */}
+            {/* Decorative dot clusters matching reference corners */}
+            <div
+              className="pointer-events-none absolute top-3 left-3 w-16 h-12 opacity-20"
+              style={{
+                backgroundImage: "radial-gradient(#ffffff 1.4px, transparent 1.4px)",
+                backgroundSize: "8px 8px",
+              }}
+            />
+            <div
+              className="pointer-events-none absolute top-3 right-3 w-16 h-12 opacity-20"
+              style={{
+                backgroundImage: "radial-gradient(#ffffff 1.4px, transparent 1.4px)",
+                backgroundSize: "8px 8px",
+              }}
+            />
+
+            <div className="relative z-10 flex items-start justify-between gap-4">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-5 min-w-0 flex-1">
+                {/* Circular Avatar + Emerald Status Dot */}
                 <div className="relative shrink-0 self-start sm:self-center">
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-white/95 bg-[#1b6ef3] shadow-lg overflow-hidden flex items-center justify-center">
+                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-full border-4 border-white/95 bg-[#1b4b3f] shadow-lg overflow-hidden flex items-center justify-center">
                     {student.photo_url ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img
@@ -237,21 +205,21 @@ export function StudentProfileClient({
                   />
                 </div>
 
-                {/* Title, Subtitle & Glass Metadata Pills */}
+                {/* Title, Subtitle & Translucent Metadata Pills */}
                 <div className="sm:border-l sm:border-white/25 sm:pl-5 space-y-2.5 min-w-0">
                   <div>
                     <h1 className="font-display font-extrabold text-2xl sm:text-3xl tracking-tight text-white">
                       My Student Profile
                     </h1>
-                    <div className="w-10 h-1 rounded-full bg-sky-300 mt-1.5 mb-2" />
-                    <p className="text-xs sm:text-sm text-blue-100/95">
+                    <div className="w-10 h-1 rounded-full bg-[#df6130] mt-1.5 mb-2" />
+                    <p className="text-xs sm:text-sm text-emerald-100/90">
                       View and manage your student profile information.
                     </p>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-0.5">
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 backdrop-blur-xs px-3 py-1.5 text-xs font-medium text-white">
-                      <GraduationCap className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                      <GraduationCap className="w-3.5 h-3.5 text-[#ffb08f] shrink-0" />
                       Year {student.year} • Sem {student.semester} • Sec {student.section}
                     </span>
 
@@ -261,14 +229,14 @@ export function StudentProfileClient({
                     </span>
 
                     <span className="inline-flex items-center gap-1.5 rounded-lg bg-white/15 border border-white/25 backdrop-blur-xs px-3 py-1.5 text-xs font-medium text-white max-w-full">
-                      <Mail className="w-3.5 h-3.5 text-sky-200 shrink-0" />
+                      <Mail className="w-3.5 h-3.5 text-[#ffb08f] shrink-0" />
                       <span className="truncate">{student.email}</span>
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* Top-Right White Edit Profile Pill */}
+              {/* Icon-Only Edit Button (no text, accessible aria-label & tooltip) */}
               <button
                 type="button"
                 onClick={() => {
@@ -276,21 +244,18 @@ export function StudentProfileClient({
                     handleCancel();
                   } else {
                     setMessage(null);
+                    setError(null);
                     setEditing(true);
                   }
                 }}
-                className="group self-start inline-flex items-center gap-2 rounded-xl bg-white hover:bg-blue-50 text-[#0a3dab] font-bold text-xs sm:text-sm px-4 py-2.5 shadow-md transition-all duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer shrink-0"
+                aria-label={editing ? "Cancel editing profile" : "Edit profile"}
+                title={editing ? "Cancel Edit" : "Edit Profile"}
+                className="group self-start w-11 h-11 rounded-2xl bg-white hover:bg-[#fff5f1] text-[#173f35] hover:text-[#df6130] inline-flex items-center justify-center shadow-lg transition-all duration-200 hover:-translate-y-0.5 active:scale-95 cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-[#df6130] focus-visible:outline-offset-2"
               >
                 {editing ? (
-                  <>
-                    <X className="w-4 h-4 text-rose-600" />
-                    <span>Cancel Edit</span>
-                  </>
+                  <X className="w-5 h-5 text-rose-600" />
                 ) : (
-                  <>
-                    <Edit3 className="w-4 h-4 transition-transform duration-200 group-hover:rotate-12" />
-                    <span>Edit Profile</span>
-                  </>
+                  <Edit3 className="w-5 h-5 transition-transform duration-200 group-hover:rotate-12" />
                 )}
               </button>
             </div>
@@ -310,17 +275,17 @@ export function StudentProfileClient({
           </div>
 
           {/* Card Content Section */}
-          <div className="p-6 sm:p-8 space-y-6">
+          <div className="p-6 sm:p-8 space-y-6 bg-white">
             {/* Section Tab Heading */}
-            <div className="border-b border-slate-200 pb-3">
+            <div className="border-b border-[#e8e5dc] pb-3">
               <div className="inline-flex items-center gap-2.5 relative pb-1">
-                <span className="w-8 h-8 rounded-lg bg-blue-50 border border-blue-100 text-[#1452d6] inline-flex items-center justify-center">
+                <span className="w-8 h-8 rounded-lg bg-[#173f35]/10 border border-[#173f35]/15 text-[#173f35] inline-flex items-center justify-center">
                   <User className="w-4 h-4" />
                 </span>
-                <span className="font-display font-bold text-base sm:text-lg text-[#0b2545]">
+                <span className="font-display font-bold text-base sm:text-lg text-[#161b22]">
                   {editing ? "Edit Profile Information" : "Profile Information"}
                 </span>
-                <span className="absolute left-0 -bottom-[13px] w-full h-[3px] rounded-full bg-[#165ce6]" />
+                <span className="absolute left-0 -bottom-[13px] w-full h-[3px] rounded-full bg-[#df6130]" />
               </div>
             </div>
 
@@ -346,7 +311,7 @@ export function StudentProfileClient({
                         minLength={2}
                         value={form.full_name}
                         onChange={(e) => setForm({ ...form, full_name: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#165ce6]"
+                        className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-3.5 py-2.5 text-sm text-[#161b22] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#df6130]"
                       />
                     </div>
 
@@ -358,7 +323,7 @@ export function StudentProfileClient({
                         required
                         value={form.department_id}
                         onChange={(e) => setForm({ ...form, department_id: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#165ce6]"
+                        className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-3.5 py-2.5 text-sm text-[#161b22] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#df6130]"
                       >
                         {departments.map((d) => (
                           <option key={d.id} value={d.id}>
@@ -378,7 +343,7 @@ export function StudentProfileClient({
                         minLength={7}
                         value={form.phone}
                         onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#165ce6]"
+                        className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-3.5 py-2.5 text-sm text-[#161b22] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#df6130]"
                       />
                     </div>
 
@@ -390,7 +355,7 @@ export function StudentProfileClient({
                         type="date"
                         value={form.date_of_birth}
                         onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })}
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#165ce6]"
+                        className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-3.5 py-2.5 text-sm text-[#161b22] focus:outline-none focus:bg-white focus:ring-2 focus:ring-[#df6130]"
                       />
                     </div>
 
@@ -402,7 +367,7 @@ export function StudentProfileClient({
                         <select
                           value={form.year}
                           onChange={(e) => setForm({ ...form, year: Number(e.target.value) })}
-                          className="w-full rounded-xl border border-slate-300 px-2.5 py-2.5 text-sm bg-white"
+                          className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-2.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#df6130]"
                         >
                           {[1, 2, 3, 4].map((y) => (
                             <option key={y} value={y}>
@@ -421,7 +386,7 @@ export function StudentProfileClient({
                           onChange={(e) =>
                             setForm({ ...form, semester: Number(e.target.value) })
                           }
-                          className="w-full rounded-xl border border-slate-300 px-2.5 py-2.5 text-sm bg-white"
+                          className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-2.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#df6130]"
                         >
                           {[1, 2, 3, 4, 5, 6, 7, 8].map((sem) => (
                             <option key={sem} value={sem}>
@@ -443,7 +408,7 @@ export function StudentProfileClient({
                           onChange={(e) =>
                             setForm({ ...form, section: e.target.value.toUpperCase() })
                           }
-                          className="w-full rounded-xl border border-slate-300 px-2.5 py-2.5 text-sm uppercase"
+                          className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-2.5 py-2.5 text-sm uppercase focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#df6130]"
                         />
                       </div>
                     </div>
@@ -461,7 +426,7 @@ export function StudentProfileClient({
                         onChange={(e) =>
                           setForm({ ...form, admission_year: Number(e.target.value) })
                         }
-                        className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm"
+                        className="w-full rounded-xl border border-[#dcd8ce] bg-[#faf9f6] px-3.5 py-2.5 text-sm focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#df6130]"
                       />
                     </div>
 
@@ -473,7 +438,7 @@ export function StudentProfileClient({
                         type="text"
                         disabled
                         value={`${student.email} • Roll No: ${student.roll_number}`}
-                        className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-500"
+                        className="w-full rounded-xl border border-[#e5e2d9] bg-[#f4f3ee] px-3.5 py-2.5 text-sm text-slate-500"
                       />
                     </div>
                   </div>
@@ -487,7 +452,7 @@ export function StudentProfileClient({
                     <button
                       type="submit"
                       disabled={saving}
-                      className="inline-flex items-center gap-2 rounded-xl bg-[#0d4cd3] hover:bg-[#093ba8] disabled:opacity-60 text-white font-bold px-5 py-2.5 text-sm transition-all hover:-translate-y-0.5 active:scale-95 cursor-pointer shadow-md shadow-blue-600/20"
+                      className="btn-terracotta inline-flex items-center gap-2 rounded-full font-bold px-6 py-2.5 text-sm"
                     >
                       {saving ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -500,7 +465,7 @@ export function StudentProfileClient({
                       type="button"
                       onClick={handleCancel}
                       disabled={saving}
-                      className="rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 font-semibold px-4 py-2.5 text-sm cursor-pointer transition-colors"
+                      className="btn-ivory rounded-full font-semibold px-5 py-2.5 text-sm"
                     >
                       Cancel
                     </button>
@@ -516,75 +481,75 @@ export function StudentProfileClient({
                   className="grid grid-cols-1 md:grid-cols-2 gap-4"
                 >
                   {/* FULL NAME */}
-                  <div className="rounded-2xl border border-slate-200/90 bg-white p-4 flex items-center gap-4 shadow-2xs hover:border-blue-200 transition-colors">
-                    <span className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-[#1452d6] flex items-center justify-center shrink-0">
+                  <div className="interactive-card rounded-2xl border border-[#e5e2d9] bg-white p-4 flex items-center gap-4 shadow-2xs">
+                    <span className="w-11 h-11 rounded-xl bg-[#173f35]/8 border border-[#173f35]/15 text-[#173f35] flex items-center justify-center shrink-0">
                       <User className="w-5 h-5" />
                     </span>
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Full Name
                       </p>
-                      <div className="rounded-xl bg-slate-100/80 px-3.5 py-2 text-sm font-bold text-slate-900 truncate">
+                      <div className="rounded-xl bg-[#f7f6f2] px-3.5 py-2 text-sm font-bold text-[#161b22] truncate">
                         {student.full_name}
                       </div>
                     </div>
                   </div>
 
                   {/* ROLL NO */}
-                  <div className="rounded-2xl border border-slate-200/90 bg-white p-4 flex items-center gap-4 shadow-2xs hover:border-blue-200 transition-colors">
-                    <span className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-[#1452d6] flex items-center justify-center shrink-0">
+                  <div className="interactive-card rounded-2xl border border-[#e5e2d9] bg-white p-4 flex items-center gap-4 shadow-2xs">
+                    <span className="w-11 h-11 rounded-xl bg-[#173f35]/8 border border-[#173f35]/15 text-[#173f35] flex items-center justify-center shrink-0">
                       <IdCard className="w-5 h-5" />
                     </span>
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Roll No
                       </p>
-                      <div className="rounded-xl bg-slate-100/80 px-3.5 py-2 text-sm font-mono font-bold text-slate-900 truncate">
+                      <div className="rounded-xl bg-[#f7f6f2] px-3.5 py-2 text-sm font-mono font-bold text-[#161b22] truncate">
                         {student.roll_number}
                       </div>
                     </div>
                   </div>
 
-                  {/* BRANCH (Full-width row matching reference layout) */}
-                  <div className="md:col-span-2 rounded-2xl border border-slate-200/90 bg-white p-4 flex items-center gap-4 shadow-2xs hover:border-blue-200 transition-colors">
-                    <span className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-[#1452d6] flex items-center justify-center shrink-0">
+                  {/* BRANCH (Full-width row) */}
+                  <div className="interactive-card md:col-span-2 rounded-2xl border border-[#e5e2d9] bg-white p-4 flex items-center gap-4 shadow-2xs">
+                    <span className="w-11 h-11 rounded-xl bg-[#173f35]/8 border border-[#173f35]/15 text-[#173f35] flex items-center justify-center shrink-0">
                       <GraduationCap className="w-5 h-5" />
                     </span>
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Branch
                       </p>
-                      <div className="rounded-xl bg-slate-100/80 px-3.5 py-2 text-sm font-semibold text-slate-900 truncate">
+                      <div className="rounded-xl bg-[#f7f6f2] px-3.5 py-2 text-sm font-semibold text-[#161b22] truncate">
                         {student.department?.code} — {student.department?.name}
                       </div>
                     </div>
                   </div>
 
                   {/* PHONE NUMBER */}
-                  <div className="rounded-2xl border border-slate-200/90 bg-white p-4 flex items-center gap-4 shadow-2xs hover:border-blue-200 transition-colors">
-                    <span className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-[#1452d6] flex items-center justify-center shrink-0">
+                  <div className="interactive-card rounded-2xl border border-[#e5e2d9] bg-white p-4 flex items-center gap-4 shadow-2xs">
+                    <span className="w-11 h-11 rounded-xl bg-[#173f35]/8 border border-[#173f35]/15 text-[#173f35] flex items-center justify-center shrink-0">
                       <Phone className="w-5 h-5" />
                     </span>
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Phone Number
                       </p>
-                      <div className="rounded-xl bg-slate-100/80 px-3.5 py-2 text-sm font-mono font-semibold text-slate-900 truncate">
+                      <div className="rounded-xl bg-[#f7f6f2] px-3.5 py-2 text-sm font-mono font-semibold text-[#161b22] truncate">
                         {student.phone}
                       </div>
                     </div>
                   </div>
 
-                  {/* ADMISSION YEAR / DOB */}
-                  <div className="rounded-2xl border border-slate-200/90 bg-white p-4 flex items-center gap-4 shadow-2xs hover:border-blue-200 transition-colors">
-                    <span className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 text-[#1452d6] flex items-center justify-center shrink-0">
+                  {/* ACADEMIC YEAR & DOB */}
+                  <div className="interactive-card rounded-2xl border border-[#e5e2d9] bg-white p-4 flex items-center gap-4 shadow-2xs">
+                    <span className="w-11 h-11 rounded-xl bg-[#173f35]/8 border border-[#173f35]/15 text-[#173f35] flex items-center justify-center shrink-0">
                       <Calendar className="w-5 h-5" />
                     </span>
                     <div className="flex-1 min-w-0 space-y-1.5">
                       <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
                         Academic Year &amp; DOB
                       </p>
-                      <div className="rounded-xl bg-slate-100/80 px-3.5 py-2 text-sm font-semibold text-slate-900 truncate">
+                      <div className="rounded-xl bg-[#f7f6f2] px-3.5 py-2 text-sm font-semibold text-[#161b22] truncate">
                         {student.academic_year?.label ?? `Admission ${student.admission_year}`}
                         {student.date_of_birth ? ` • DOB ${student.date_of_birth}` : ""}
                       </div>
@@ -593,15 +558,15 @@ export function StudentProfileClient({
 
                   {/* ENROLLED BUS TRANSPORT */}
                   {student.bus_number && (
-                    <div className="md:col-span-2 rounded-2xl border border-blue-200/80 bg-blue-50/40 p-4 flex items-center gap-4 shadow-2xs">
-                      <span className="w-11 h-11 rounded-xl bg-blue-100 border border-blue-200 text-[#0d4cd3] flex items-center justify-center shrink-0">
+                    <div className="interactive-card md:col-span-2 rounded-2xl border border-[#df6130]/25 bg-[#fff8f5] p-4 flex items-center gap-4 shadow-2xs">
+                      <span className="w-11 h-11 rounded-xl bg-[#df6130]/12 border border-[#df6130]/20 text-[#df6130] flex items-center justify-center shrink-0">
                         <Bus className="w-5 h-5" />
                       </span>
                       <div className="flex-1 min-w-0 space-y-1.5">
-                        <p className="text-[11px] font-bold uppercase tracking-wider text-blue-900/75">
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#9c3e1a]">
                           Enrolled College Bus &amp; Stop
                         </p>
-                        <div className="rounded-xl bg-white border border-blue-100 px-3.5 py-2 text-sm font-bold text-slate-900 truncate">
+                        <div className="rounded-xl bg-white border border-[#f2dfd6] px-3.5 py-2 text-sm font-bold text-[#161b22] truncate">
                           Bus {student.bus_number}
                           {student.bus_route ? ` • Route: ${student.bus_route}` : ""}
                           {student.bus_stop ? ` • Stop: ${student.bus_stop}` : ""}
