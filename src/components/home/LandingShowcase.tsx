@@ -12,7 +12,6 @@ import {
   Bus,
   MapPin,
   Radio,
-  Lock,
   Clock,
   Users,
 } from "lucide-react";
@@ -160,7 +159,6 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
                 {[
                   { icon: MapPin, label: "Live Bus Tracking" },
                   { icon: QrCode, label: "Smart Code 128 Attendance" },
-                  { icon: Lock, label: "Secure Management" },
                 ].map((pill) => {
                   const Icon = pill.icon;
                   return (
@@ -190,13 +188,6 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
                 >
                   <span>Explore Features</span>
                 </a>
-                <Link
-                  href="/driver-login"
-                  className="group inline-flex items-center gap-2 min-h-[46px] rounded-full bg-[#173f35]/10 hover:bg-[#173f35] text-[#173f35] hover:text-white font-bold px-5 py-3.5 text-xs sm:text-sm transition-all duration-200 active:scale-[0.98]"
-                >
-                  <Bus className="w-4 h-4 transition-transform duration-200 group-hover:scale-110" />
-                  <span>Driver Sign In</span>
-                </Link>
               </div>
             </motion.div>
 
@@ -488,9 +479,9 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.25 }}
             transition={{ duration: 0.4, ease: EASE_OUT }}
-            className="max-w-6xl mx-auto px-5 sm:px-6 grid md:grid-cols-12 gap-8 items-center"
+            className="max-w-6xl mx-auto px-5 sm:px-6"
           >
-            <div className="md:col-span-7 space-y-3">
+            <div className="max-w-3xl space-y-3">
               <span className="text-xs font-bold uppercase tracking-widest text-[#ffb08f]">
                 Role-Protected Portals
               </span>
@@ -501,21 +492,6 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
                 Every role stays isolated via PostgreSQL Row Level Security while sharing real-time
                 bus coordinates, boarding occupancy, and verified attendance entries.
               </p>
-            </div>
-            <div className="md:col-span-5 flex flex-wrap gap-3 md:justify-end">
-              <Link
-                href="/login"
-                className="btn-terracotta group inline-flex items-center gap-2 min-h-[46px] rounded-full font-bold text-sm px-6 py-3.5"
-              >
-                <span>Open Student / Admin Portal</span>
-                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </Link>
-              <Link
-                href="/driver-login"
-                className="inline-flex items-center min-h-[46px] gap-2 rounded-full bg-white/15 hover:bg-white/25 text-white font-semibold text-sm px-5 py-3.5 transition-all duration-200 hover:-translate-y-0.5 active:scale-[0.98]"
-              >
-                Driver Portal
-              </Link>
             </div>
           </motion.div>
         </section>
@@ -537,9 +513,6 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
             <div className="flex items-center gap-5">
               <Link href="/login" className="font-semibold text-[#173f35] hover:underline">
                 Portal Sign In
-              </Link>
-              <Link href="/driver-login" className="font-semibold text-[#df6130] hover:underline">
-                Driver Sign In
               </Link>
             </div>
           </div>
