@@ -41,6 +41,8 @@ function LoginContent() {
     switch (code) {
       case "personal-account-blocked":
         return `Personal Google or email accounts are blocked. Students must sign in using their official ${STUDENT_ALLOWED_DOMAIN} account.`;
+      case "not-in-transport-roster":
+        return "Access denied: your student ID is not listed in the College Bus Transport Management enrollment roster. Only bus-enrolled students can access this portal.";
       case "unverified-email":
         return "Your email address is not verified yet. Please click the verification link sent to your @amritasai.org.in inbox.";
       case "student-not-registered":
@@ -212,6 +214,22 @@ function LoginContent() {
           setLoading(false);
           return;
         }
+        const transportVerifyRes = await fetch("/api/auth/ensure-student-profile", {
+          method: "POST",
+        });
+        if (!transportVerifyRes.ok) {
+          const tvJson = (await transportVerifyRes.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          await supabase.auth.signOut();
+          setError(
+            tvJson.error === "not-in-transport-roster"
+              ? "Access denied: your student ID is not listed in the College Bus Transport Management enrollment roster. Only bus-enrolled students can access this portal."
+              : "Your transport enrollment could not be verified. Contact the Transport Administrator."
+          );
+          setLoading(false);
+          return;
+        }
       }
 
       if (profile.role === "ADMIN") {
@@ -272,12 +290,12 @@ function LoginContent() {
               Sign in to your account
             </h2>
             <p className="text-sm text-slate-500 mt-1">
-              Students sign in with their official{" "}
+              Bus-enrolled students sign in with their official{" "}
               <span className="font-mono font-semibold text-slate-700">
                 @amritasai.org.in
               </span>{" "}
-              Google account — your profile &amp; Code 128 barcode are created automatically.
-              Personal accounts are blocked.
+              Google account — only students in the College Transport Management roster are
+              permitted.
             </p>
           </div>
 

@@ -3,19 +3,36 @@ import crypto from "node:crypto";
 import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { generateOpaqueBarcodeValue } from "@/lib/utils/barcode";
 import { isInstitutionalStudentEmail } from "@/lib/validators/schemas";
+import { findEnrolledTransportStudent } from "@/lib/auth/transport-roster";
 import { cacheInvalidatePrefix } from "@/lib/cache/redis";
 
 const ROLL_BRANCH_CODE_MAP: Record<string, string[]> = {
   "05": ["CSE"],
+  "20": ["CSE"],
   "42": ["CSM"],
+  "61": ["CSM"],
+  "66": ["CSM"],
   "44": ["CSD"],
+  "54": ["CSD", "AIDS"],
   "45": ["AIDS", "CSD", "CSM"],
   "46": ["CBA"],
+  "18": ["CBA", "CSE"],
+  "58": ["CBA", "CSE"],
   "47": ["CIC"],
-  "49": ["CIC", "CBA"],
+  "69": ["CIC"],
   "04": ["ECE"],
   "02": ["EEE"],
   "03": ["MECH"],
+  "01": ["MECH"],
+};
+
+const DIPLOMA_BRANCH_CODE_MAP: Record<string, string[]> = {
+  EC: ["ECE"],
+  CM: ["CSM", "CSE"],
+  EE: ["EEE"],
+  M: ["MECH"],
+  ME: ["MECH"],
+  AM: ["CSM", "CBA"],
 };
 
 function getIstYearAndMonth(): { year: number; month: number } {
@@ -69,8 +86,9 @@ export function deriveStudentDefaultsFromEmail(
 
   const { year: istYear, month: istMonth } = getIstYearAndMonth();
 
-  // Standard college roll format e.g. 24aj1a4231 -> admission year 2024, branch code 42 (CSM)
+  // Standard college roll format e.g. 24aj1a4231 or diploma 24613-ec-033
   const rollMatch = /^(\d{2})[a-z]{2}\d[a-z](\d{2})?/i.exec(localPart);
+  const diplomaMatch = /^(\d{2})613[-_]?([a-z]{1,2})/i.exec(localPart);
   let admissionYear = istYear;
   let studyYear = 1;
   let semester = 1;
@@ -87,6 +105,18 @@ export function deriveStudentDefaultsFromEmail(
     const branchDigits = rollMatch[2];
     if (branchDigits && ROLL_BRANCH_CODE_MAP[branchDigits]) {
       candidateBranchCodes = ROLL_BRANCH_CODE_MAP[branchDigits];
+    }
+  } else if (diplomaMatch) {
+    const yy = Number(diplomaMatch[1]);
+    if (yy >= 15 && yy <= 50) {
+      admissionYear = 2000 + yy;
+      const offset = istMonth >= 6 ? 1 : 0;
+      studyYear = Math.min(3, Math.max(1, istYear - admissionYear + offset));
+      semester = Math.min(6, Math.max(1, istMonth >= 6 ? studyYear * 2 - 1 : studyYear * 2));
+    }
+    const dipCode = diplomaMatch[2]?.toUpperCase();
+    if (dipCode && DIPLOMA_BRANCH_CODE_MAP[dipCode]) {
+      candidateBranchCodes = DIPLOMA_BRANCH_CODE_MAP[dipCode];
     }
   }
 
@@ -112,6 +142,7 @@ export type StudentOnboardingResult =
       errorCode:
         | "personal-account-blocked"
         | "unverified-email"
+        | "not-in-transport-roster"
         | "account-disabled"
         | "oauth-failed";
     };
@@ -158,6 +189,22 @@ export async function ensureStudentOnboarding(
     return { ok: false, errorCode: "unverified-email" };
   }
 
+  // 2.5 Strictly enforce Excel Transport Management enrollment ("Excel students only")
+  const transportCheck = await findEnrolledTransportStudent(admin, normalizedEmail);
+  if (!transportCheck.enrolled) {
+    if (!existingProfile) {
+      await admin.auth.admin.deleteUser(user.id).catch(() => null);
+    }
+    return {
+      ok: false,
+      errorCode:
+        transportCheck.reason === "transport-disabled"
+          ? "account-disabled"
+          : "not-in-transport-roster",
+    };
+  }
+  const rosterEntry = transportCheck.entry;
+
   // 3. Check if a student record already exists by user_id or institutional email
   const { data: existingStudentByUid } = await admin
     .from("students")
@@ -180,13 +227,17 @@ export async function ensureStudentOnboarding(
       return { ok: false, errorCode: "account-disabled" };
     }
 
+    const resolvedName =
+      existingStudent.full_name &&
+      existingStudent.full_name.toUpperCase() !== rosterEntry.normReg
+        ? existingStudent.full_name
+        : rosterEntry.fullName;
+
     if (!existingProfile) {
       const { error: profErr } = await admin.from("profiles").insert({
         id: user.id,
         email: normalizedEmail,
-        full_name:
-          existingStudent.full_name ||
-          deriveStudentDefaultsFromEmail(normalizedEmail, user.user_metadata).fullName,
+        full_name: resolvedName,
         role: "STUDENT",
         is_active: true,
       });
@@ -195,8 +246,30 @@ export async function ensureStudentOnboarding(
       }
     }
 
-    if (existingStudent.user_id !== user.id) {
-      await admin.from("students").update({ user_id: user.id }).eq("id", existingStudent.id);
+    const studentPatch: Record<string, unknown> = {};
+    if (existingStudent.user_id !== user.id) studentPatch.user_id = user.id;
+    if (resolvedName !== existingStudent.full_name) studentPatch.full_name = resolvedName;
+    if (rosterEntry.busNumber !== null) {
+      studentPatch.bus_number = rosterEntry.busNumber;
+      studentPatch.bus_route = rosterEntry.routeName;
+      studentPatch.bus_stop = rosterEntry.stopName;
+    }
+    if (Object.keys(studentPatch).length > 0) {
+      const updRes = await admin
+        .from("students")
+        .update(studentPatch)
+        .eq("id", existingStudent.id);
+      if (
+        updRes.error &&
+        /column .* does not exist/i.test(updRes.error.message || "")
+      ) {
+        const legacyPatch: Record<string, unknown> = {};
+        if (existingStudent.user_id !== user.id) legacyPatch.user_id = user.id;
+        if (resolvedName !== existingStudent.full_name) legacyPatch.full_name = resolvedName;
+        if (Object.keys(legacyPatch).length > 0) {
+          await admin.from("students").update(legacyPatch).eq("id", existingStudent.id);
+        }
+      }
     }
 
     // Guarantee an active Code 128 barcode exists
@@ -234,8 +307,9 @@ export async function ensureStudentOnboarding(
     return { ok: true, role: "STUDENT", created: false };
   }
 
-  // 4. Auto-provision student profile, student row, and Code 128 barcode from @amritasai.org.in mail
+  // 4. Auto-provision enrolled transport student profile, student row, and Code 128 barcode
   const derived = deriveStudentDefaultsFromEmail(normalizedEmail, user.user_metadata);
+  const officialFullName = rosterEntry.fullName || derived.fullName;
 
   const [{ data: departments }, { data: academicYears }] = await Promise.all([
     admin
@@ -262,8 +336,8 @@ export async function ensureStudentOnboarding(
     departments.find((d) => d.code.toUpperCase() === "CSE") ??
     departments[0];
 
-  // Resolve unique student_id & roll_number
-  let finalIdentifier = derived.baseIdentifier;
+  // Resolve unique student_id & roll_number preferring official Excel Reg No
+  let finalIdentifier = rosterEntry.regNo || derived.baseIdentifier;
   const { data: colliding } = await admin
     .from("students")
     .select("student_id, roll_number")
@@ -280,7 +354,7 @@ export async function ensureStudentOnboarding(
     const { error: profErr } = await admin.from("profiles").insert({
       id: user.id,
       email: normalizedEmail,
-      full_name: derived.fullName,
+      full_name: officialFullName,
       role: "STUDENT",
       is_active: true,
     });
@@ -290,26 +364,47 @@ export async function ensureStudentOnboarding(
     createdProfileHere = true;
   }
 
-  const { data: newStudent, error: stuErr } = await admin
+  const baseStudentInsert = {
+    user_id: user.id,
+    student_id: finalIdentifier,
+    full_name: officialFullName,
+    roll_number: finalIdentifier,
+    email: normalizedEmail,
+    phone: "Not provided",
+    photo_url: derived.avatarUrl,
+    department_id: preferredDept.id,
+    academic_year_id: academicYears[0].id,
+    year: derived.studyYear,
+    semester: derived.semester,
+    section: "A",
+    admission_year: derived.admissionYear,
+    status: "ACTIVE",
+  };
+
+  let newStudentRes = await admin
     .from("students")
     .insert({
-      user_id: user.id,
-      student_id: finalIdentifier,
-      full_name: derived.fullName,
-      roll_number: finalIdentifier,
-      email: normalizedEmail,
-      phone: "Not provided",
-      photo_url: derived.avatarUrl,
-      department_id: preferredDept.id,
-      academic_year_id: academicYears[0].id,
-      year: derived.studyYear,
-      semester: derived.semester,
-      section: "A",
-      admission_year: derived.admissionYear,
-      status: "ACTIVE",
+      ...baseStudentInsert,
+      bus_number: rosterEntry.busNumber,
+      bus_route: rosterEntry.routeName,
+      bus_stop: rosterEntry.stopName,
     })
     .select("id")
     .single();
+
+  if (
+    newStudentRes.error &&
+    /column .* does not exist/i.test(newStudentRes.error.message || "")
+  ) {
+    newStudentRes = await admin
+      .from("students")
+      .insert(baseStudentInsert)
+      .select("id")
+      .single();
+  }
+
+  const newStudent = newStudentRes.data;
+  const stuErr = newStudentRes.error;
 
   if (stuErr || !newStudent) {
     if (createdProfileHere) {
@@ -345,7 +440,7 @@ export async function ensureStudentOnboarding(
       user_metadata: {
         ...user.user_metadata,
         role: "STUDENT",
-        full_name: derived.fullName,
+        full_name: officialFullName,
       },
     })
     .catch(() => null);

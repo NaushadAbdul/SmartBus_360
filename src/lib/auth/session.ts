@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { isInstitutionalStudentEmail } from "@/lib/validators/schemas";
+import { findEnrolledTransportStudent } from "@/lib/auth/transport-roster";
 import type { Profile, StaffPermissions, UserRole } from "@/types/database";
 
 /**
@@ -53,6 +54,12 @@ export const getAuthenticatedProfile = cache(async (): Promise<Profile | null> =
       if (!user?.email_confirmed_at) {
         return null;
       }
+    }
+
+    // Strictly restrict active student portal sessions to enrolled college transport students
+    const transportCheck = await findEnrolledTransportStudent(supabase, profile.email);
+    if (!transportCheck.enrolled) {
+      return null;
     }
   }
 

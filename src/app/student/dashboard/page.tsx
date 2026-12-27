@@ -5,6 +5,7 @@ import { getBusFleet } from "@/lib/data/buses";
 import { Code128Barcode } from "@/components/barcode/Code128Barcode";
 import { StudentDashboardBusesCard } from "@/components/bus/StudentDashboardBusesCard";
 import { evaluateBarcodeWindowStatus } from "@/lib/utils/barcode-schedule";
+import { lookupStaticTransportStudentByEmail } from "@/lib/auth/transport-roster";
 import {
   User,
   QrCode,
@@ -14,6 +15,7 @@ import {
   Percent,
   CalendarCheck,
   ArrowRight,
+  Bus,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -42,6 +44,9 @@ export default async function StudentDashboardPage() {
   const { student, activeBarcode, register, collegeSettings } = ctx;
   const needsProfileCompletion = student.phone === "Not provided";
   const barcodeStatus = evaluateBarcodeWindowStatus(collegeSettings);
+  const rosterFallback = lookupStaticTransportStudentByEmail(student.email);
+  const assignedBusNumber = student.bus_number ?? rosterFallback?.busNumber ?? null;
+  const assignedBusStop = student.bus_stop ?? rosterFallback?.stopName ?? null;
 
   return (
     <div className="space-y-6">
@@ -89,6 +94,13 @@ export default async function StudentDashboardPage() {
                 {student.status}
               </span>
               <span className="font-mono text-xs text-slate-500">{student.student_id}</span>
+              {assignedBusNumber && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#173f35]/10 border border-[#173f35]/20 text-[#173f35] px-2.5 py-0.5 text-[11px] font-bold">
+                  <Bus className="w-3 h-3 text-[#df6130]" />
+                  Bus {assignedBusNumber}
+                  {assignedBusStop ? ` • ${assignedBusStop}` : ""}
+                </span>
+              )}
             </div>
             <h1 className="font-display font-extrabold text-2xl text-slate-900 truncate">
               {student.full_name}

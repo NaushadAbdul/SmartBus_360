@@ -89,6 +89,9 @@ export interface Student {
   section: string;
   date_of_birth: string | null;
   admission_year: number;
+  bus_number?: number | null;
+  bus_route?: string | null;
+  bus_stop?: string | null;
   status: StudentStatus;
   created_at: string;
   updated_at: string;

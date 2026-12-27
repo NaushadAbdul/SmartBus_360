@@ -191,3 +191,42 @@ test("Migration 007, instant trip reset, barcode schedule, and Morning/Evening r
   assert.ok(registerSrc.includes("MORNING ATTENDANCE REGISTER"));
   assert.ok(registerSrc.includes("EVENING ATTENDANCE REGISTER"));
 });
+
+test("Transport Excel roster, Migration 008, and strict transport-only student auth are wired", () => {
+  const rosterJson = JSON.parse(
+    fs.readFileSync(path.resolve("src/data/transport-roster.json"), "utf8")
+  );
+  assert.equal(rosterJson.length, 1228);
+  assert.ok(
+    rosterJson.some((r) => r.normReg === "24AJ1A0450" && r.busNumber === 3),
+    "Roster must include Excel student 24AJ1A0450 on Bus 3"
+  );
+  assert.ok(
+    rosterJson.some((r) => r.normReg === "24AJ1A4231" && r.busNumber === 21),
+    "Roster must include Excel student 24AJ1A4231 on Bus 21"
+  );
+  assert.ok(
+    !rosterJson.some((r) => r.normReg === "99ZZ9X9999"),
+    "Roster must exclude unenrolled arbitrary student IDs"
+  );
+
+  const mig8 = fs.readFileSync(
+    path.resolve("supabase/migrations/008_transport_roster.sql"),
+    "utf8"
+  );
+  assert.ok(mig8.includes("CREATE TABLE IF NOT EXISTS public.transport_roster"));
+  assert.ok(mig8.includes("ENABLE ROW LEVEL SECURITY"));
+  assert.ok(mig8.includes("'24AJ1A0450'"));
+
+  const onboardingSrc = fs.readFileSync(
+    path.resolve("src/lib/auth/student-onboarding.ts"),
+    "utf8"
+  );
+  const sessionSrc = fs.readFileSync(
+    path.resolve("src/lib/auth/session.ts"),
+    "utf8"
+  );
+  assert.ok(onboardingSrc.includes("findEnrolledTransportStudent"));
+  assert.ok(onboardingSrc.includes("not-in-transport-roster"));
+  assert.ok(sessionSrc.includes("findEnrolledTransportStudent"));
+});
