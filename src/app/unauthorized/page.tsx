@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ShieldAlert, ArrowLeft } from "lucide-react";
+import { TransportHelpWidget } from "@/components/support/TransportHelpWidget";
 
 export default async function UnauthorizedPage(
   props: PageProps<"/unauthorized">
@@ -38,6 +39,7 @@ export default async function UnauthorizedPage(
           </Link>
         </div>
       </div>
+      <TransportHelpWidget />
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { getCollegeSettings } from "@/lib/data/settings";
 import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
+import { TransportHelpWidget } from "@/components/support/TransportHelpWidget";
 
 const STUDENT_NAV: NavItem[] = [
   { label: "Dashboard", href: "/student/dashboard", icon: "dashboard" },
@@ -27,6 +28,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
       navItems={STUDENT_NAV}
     >
       {children}
+      <TransportHelpWidget />
     </DashboardShell>
   );
 }

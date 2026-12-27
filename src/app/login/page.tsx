@@ -4,6 +4,7 @@ import { Suspense, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { TransportHelpWidget } from "@/components/support/TransportHelpWidget";
 import {
   isInstitutionalStudentEmail,
   STUDENT_ALLOWED_DOMAIN,
@@ -460,6 +461,7 @@ export default function LoginPage() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-[#faf9f6]" />}>
       <LoginContent />
+      <TransportHelpWidget />
     </Suspense>
   );
 }

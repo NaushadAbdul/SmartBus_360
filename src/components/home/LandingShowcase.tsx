@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { MotionConfig, motion } from "framer-motion";
+import { TransportHelpWidget } from "@/components/support/TransportHelpWidget";
 import {
   ShieldCheck,
   QrCode,
@@ -517,6 +518,7 @@ export function LandingShowcase({ configured }: { configured: boolean }) {
             </div>
           </div>
         </footer>
+        <TransportHelpWidget />
       </main>
     </MotionConfig>
   );

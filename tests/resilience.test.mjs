@@ -230,3 +230,18 @@ test("Transport Excel roster, Migration 008, and strict transport-only student a
   assert.ok(onboardingSrc.includes("not-in-transport-roster"));
   assert.ok(sessionSrc.includes("findEnrolledTransportStudent"));
 });
+
+test("TransportHelpWidget integrates WhatsApp and Call popup for +91 94907 97533", () => {
+  const widgetSrc = fs.readFileSync(
+    path.resolve("src/components/support/TransportHelpWidget.tsx"),
+    "utf8"
+  );
+  assert.ok(widgetSrc.includes("https://wa.me/919490797533"));
+  assert.ok(widgetSrc.includes("tel:+919490797533"));
+  assert.ok(widgetSrc.includes("+91 94907 97533"));
+  const studentLayoutSrc = fs.readFileSync(
+    path.resolve("src/app/student/layout.tsx"),
+    "utf8"
+  );
+  assert.ok(studentLayoutSrc.includes("TransportHelpWidget"));
+});
