@@ -314,7 +314,7 @@ function LoginContent() {
             type="button"
             disabled={googleLoading || loading}
             onClick={() => void handleGoogleLogin()}
-            className="w-full inline-flex items-center justify-center gap-2.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 disabled:opacity-60 text-slate-800 font-semibold py-3 text-sm transition-colors shadow-xs cursor-pointer"
+            className="btn-ivory group w-full min-h-[46px] inline-flex items-center justify-center gap-2.5 rounded-xl font-semibold py-3 text-sm"
           >
             {googleLoading ? (
               <Loader2 className="w-4 h-4 animate-spin text-slate-700" />
@@ -407,7 +407,7 @@ function LoginContent() {
             <button
               type="submit"
               disabled={loading || googleLoading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-all shadow-md shadow-[#df6130]/20 cursor-pointer"
+              className="btn-terracotta group w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full font-bold py-3.5 text-sm"
             >
               {loading ? (
                 <>
@@ -416,8 +416,8 @@ function LoginContent() {
                 </>
               ) : (
                 <>
-                  Sign In
-                  <ArrowRight className="w-4 h-4" />
+                  <span>Sign In</span>
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </>
               )}
             </button>

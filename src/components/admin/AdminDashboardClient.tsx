@@ -174,18 +174,18 @@ export function AdminDashboardClient({
 
           <Link
             href="/admin/students/add"
-            className="inline-flex items-center gap-2 rounded-xl border border-[#ddd9ce] bg-white hover:bg-[#f2f0ea] text-[#161b22] font-semibold text-sm px-4 py-2.5 transition-colors shadow-2xs"
+            className="btn-ivory group inline-flex items-center gap-2 min-h-[42px] rounded-full font-semibold text-sm px-4 py-2.5"
           >
-            <UserPlus className="w-4 h-4 text-[#173f35]" />
-            Register Student
+            <UserPlus className="w-4 h-4 text-[#173f35] transition-transform duration-200 group-hover:scale-110" />
+            <span>Register Student</span>
           </Link>
 
           <Link
             href="/admin/scan-attendance"
-            className="inline-flex items-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white font-bold text-sm px-5 py-2.5 transition-colors shadow-md shadow-[#df6130]/20"
+            className="btn-terracotta group inline-flex items-center gap-2 min-h-[42px] rounded-full font-bold text-sm px-5 py-2.5"
           >
-            <ScanLine className="w-4 h-4 text-white" />
-            Open Scanner
+            <ScanLine className="w-4 h-4 text-white transition-transform duration-200 group-hover:scale-110" />
+            <span>Open Scanner</span>
           </Link>
         </div>
       </div>
@@ -241,10 +241,10 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => void saveBarcodeSchedule(null)}
               disabled={savingSchedule}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-95 ${
                 forceActive === null
-                  ? "bg-[#13294b] text-white shadow-xs"
-                  : "text-slate-600 hover:bg-white"
+                  ? "bg-[#173f35] text-white shadow-xs"
+                  : "text-slate-600 hover:bg-white hover:text-slate-900"
               }`}
             >
               Auto Schedule
@@ -253,10 +253,10 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => void saveBarcodeSchedule(true)}
               disabled={savingSchedule}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-95 ${
                 forceActive === true
                   ? "bg-emerald-600 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-white"
+                  : "text-slate-600 hover:bg-white hover:text-emerald-700"
               }`}
             >
               Activate Barcode Now
@@ -265,10 +265,10 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => void saveBarcodeSchedule(false)}
               disabled={savingSchedule}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-colors ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all duration-200 active:scale-95 ${
                 forceActive === false
                   ? "bg-rose-600 text-white shadow-xs"
-                  : "text-slate-600 hover:bg-white"
+                  : "text-slate-600 hover:bg-white hover:text-rose-700"
               }`}
             >
               Pause Scanning
@@ -339,14 +339,14 @@ export function AdminDashboardClient({
               type="button"
               onClick={() => void saveBarcodeSchedule()}
               disabled={savingSchedule}
-              className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] disabled:opacity-60 text-white font-semibold text-xs px-4 py-2.5 cursor-pointer"
+              className="btn-pine group inline-flex items-center justify-center gap-1.5 min-h-[40px] rounded-xl font-semibold text-xs px-4 py-2.5"
             >
               {savingSchedule ? (
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
               ) : (
-                <Clock className="w-3.5 h-3.5 text-teal-300" />
+                <Clock className="w-3.5 h-3.5 text-[#ffb08f] transition-transform duration-200 group-hover:rotate-12" />
               )}
-              Save Time Schedule
+              <span>Save Time Schedule</span>
             </button>
           </div>
         </div>
@@ -412,10 +412,10 @@ export function AdminDashboardClient({
           return (
             <motion.div
               key={card.label}
-              initial={{ opacity: 0, y: 10 }}
+              initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: idx * 0.04 }}
-              className="card-premium rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5"
+              transition={{ delay: idx * 0.045, duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+              className="card-premium interactive-card rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between"
             >
               <div
                 className={`absolute inset-x-0 top-0 h-1 ${

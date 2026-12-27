@@ -103,17 +103,17 @@ export default async function StudentDashboardPage() {
             <div className="pt-2 flex flex-wrap gap-2">
               <Link
                 href="/student/attendance/register"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white px-4 py-2 text-xs font-bold shadow-sm shadow-[#df6130]/20"
+                className="btn-terracotta group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
               >
-                <Table2 className="w-3.5 h-3.5 text-white" />
-                Open Attendance Register
+                <Table2 className="w-3.5 h-3.5 text-white transition-transform duration-200 group-hover:scale-110" />
+                <span>Open Attendance Register</span>
               </Link>
               <Link
                 href="/student/my-barcode"
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#ddd9ce] bg-white hover:bg-[#f2f0ea] text-[#161b22] px-4 py-2 text-xs font-semibold"
+                className="btn-ivory group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
               >
-                <QrCode className="w-3.5 h-3.5 text-[#173f35]" />
-                Download ID Card
+                <QrCode className="w-3.5 h-3.5 text-[#173f35] transition-transform duration-200 group-hover:scale-110" />
+                <span>Download ID Card</span>
               </Link>
             </div>
           </div>
@@ -160,7 +160,7 @@ export default async function StudentDashboardPage() {
 
       {/* KPI Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+        <div className="card-premium interactive-card rounded-2xl p-5 relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-1 bg-slate-800" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -174,7 +174,7 @@ export default async function StudentDashboardPage() {
           <p className="text-xs text-slate-500 mt-1">Academic year {register.calendarYear}</p>
         </div>
 
-        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+        <div className="card-premium interactive-card rounded-2xl p-5 relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-1 bg-emerald-500" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -188,7 +188,7 @@ export default async function StudentDashboardPage() {
           <p className="text-xs text-slate-500 mt-1">Verified attendance days</p>
         </div>
 
-        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+        <div className="card-premium interactive-card rounded-2xl p-5 relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-1 bg-rose-500" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
@@ -202,7 +202,7 @@ export default async function StudentDashboardPage() {
           <p className="text-xs text-slate-500 mt-1">Finalized working days missed</p>
         </div>
 
-        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+        <div className="card-premium interactive-card rounded-2xl p-5 relative overflow-hidden">
           <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#13294b] to-teal-500" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">

@@ -174,7 +174,7 @@ export default function DriverLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-all shadow-md shadow-[#df6130]/20 cursor-pointer"
+              className="btn-terracotta group w-full min-h-[46px] inline-flex items-center justify-center gap-2 rounded-full font-bold py-3.5 text-sm"
             >
               {loading ? (
                 <>
@@ -183,8 +183,8 @@ export default function DriverLoginPage() {
                 </>
               ) : (
                 <>
-                  Sign In as Driver
-                  <ArrowRight className="w-4 h-4" />
+                  <span>Sign In as Driver</span>
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </>
               )}
             </button>

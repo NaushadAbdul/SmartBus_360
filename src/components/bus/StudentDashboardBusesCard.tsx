@@ -131,9 +131,10 @@ export function StudentDashboardBusesCard({
         </div>
         <Link
           href="/student/bus-tracker"
-          className="inline-flex items-center gap-1.5 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white px-4 py-2 text-xs font-bold shrink-0 self-start sm:self-auto shadow-sm shadow-[#df6130]/20"
+          className="btn-terracotta group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shrink-0 self-start sm:self-auto"
         >
-          Open Live Bus Map <ArrowRight className="w-3.5 h-3.5 text-white" />
+          <span>Open Live Bus Map</span>
+          <ArrowRight className="w-3.5 h-3.5 text-white transition-transform duration-200 group-hover:translate-x-1" />
         </Link>
       </div>
 
@@ -149,7 +150,7 @@ export function StudentDashboardBusesCard({
             <Link
               key={bus.id}
               href="/student/bus-tracker"
-              className="rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-slate-100/70 p-3.5 space-y-2 transition-colors"
+              className="interactive-card rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white p-3.5 space-y-2"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 font-mono font-bold text-xs text-[#13294b]">
