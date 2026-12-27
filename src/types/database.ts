@@ -15,6 +15,8 @@ export interface Profile {
   role: UserRole;
   staff_permissions: StaffPermissions;
   is_active: boolean;
+  active_device_token?: string | null;
+  active_device_updated_at?: string | null;
   created_at: string;
   updated_at: string;
 }

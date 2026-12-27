@@ -89,9 +89,9 @@ export function DashboardShell({
   async function handleLogout() {
     setLoggingOut(true);
     try {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
       await fetch("/api/auth/logout", { method: "POST" });
+      const supabase = createSupabaseBrowserClient();
+      await supabase.auth.signOut({ scope: "local" });
     } catch {
       // Proceed to login redirect regardless
     }

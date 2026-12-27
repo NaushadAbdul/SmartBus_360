@@ -1,6 +1,7 @@
 import { requireRole } from "@/lib/auth/session";
 import { getCollegeSettings } from "@/lib/data/settings";
 import { DashboardShell, type NavItem } from "@/components/layout/DashboardShell";
+import { StudentSessionGuard } from "@/components/auth/StudentSessionGuard";
 import { TransportHelpWidget } from "@/components/support/TransportHelpWidget";
 
 const STUDENT_NAV: NavItem[] = [
@@ -27,6 +28,7 @@ export default async function StudentLayout({ children }: { children: React.Reac
       portalLabel="Student Portal"
       navItems={STUDENT_NAV}
     >
+      <StudentSessionGuard userId={profile.id} />
       {children}
       <TransportHelpWidget />
     </DashboardShell>

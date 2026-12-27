@@ -266,3 +266,62 @@ test("Individual bus attendance sheet API and Admin/Staff pages are wired", () =
     fs.existsSync(path.resolve("src/components/attendance/BusAttendanceSheetClient.tsx"))
   );
 });
+
+test("Single-device student login lock and local-scoped auto-logout are enforced", () => {
+  const mig9 = fs.readFileSync(
+    path.resolve("supabase/migrations/009_single_device_lock.sql"),
+    "utf8"
+  );
+  assert.ok(mig9.includes("active_device_token"));
+  assert.ok(mig9.includes("active_device_updated_at"));
+
+  const deviceLib = fs.readFileSync(
+    path.resolve("src/lib/auth/device-session.ts"),
+    "utf8"
+  );
+  assert.ok(deviceLib.includes("claimOrValidateStudentDeviceSession"));
+  assert.ok(deviceLib.includes("releaseStudentDeviceSession"));
+  assert.ok(deviceLib.includes("multi-device-restricted"));
+
+  const guardSrc = fs.readFileSync(
+    path.resolve("src/components/auth/StudentSessionGuard.tsx"),
+    "utf8"
+  );
+  assert.ok(guardSrc.includes('/api/auth/device-session'));
+  assert.ok(guardSrc.includes('signOut({ scope: "local" })'));
+  assert.ok(guardSrc.includes("multi-device-restricted"));
+
+  const studentLayoutSrc = fs.readFileSync(
+    path.resolve("src/app/student/layout.tsx"),
+    "utf8"
+  );
+  assert.ok(studentLayoutSrc.includes("StudentSessionGuard"));
+
+  const callbackSrc = fs.readFileSync(
+    path.resolve("src/app/auth/callback/route.ts"),
+    "utf8"
+  );
+  const ensureSrc = fs.readFileSync(
+    path.resolve("src/app/api/auth/ensure-student-profile/route.ts"),
+    "utf8"
+  );
+  const loginSrc = fs.readFileSync(
+    path.resolve("src/app/login/page.tsx"),
+    "utf8"
+  );
+  const shellSrc = fs.readFileSync(
+    path.resolve("src/components/layout/DashboardShell.tsx"),
+    "utf8"
+  );
+  assert.ok(callbackSrc.includes('signOut({ scope: "local" })'));
+  assert.ok(ensureSrc.includes('signOut({ scope: "local" })'));
+  assert.ok(loginSrc.includes('signOut({ scope: "local" })'));
+  assert.ok(shellSrc.includes('signOut({ scope: "local" })'));
+
+  const studentApiSrc = fs.readFileSync(
+    path.resolve("src/app/api/students/[id]/route.ts"),
+    "utf8"
+  );
+  assert.ok(studentApiSrc.includes("export async function POST"));
+  assert.ok(studentApiSrc.includes("active_device_token: null"));
+});

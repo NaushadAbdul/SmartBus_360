@@ -1,10 +1,12 @@
 import "server-only";
 import { cache } from "react";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import { isInstitutionalStudentEmail } from "@/lib/validators/schemas";
 import { findEnrolledTransportStudent } from "@/lib/auth/transport-roster";
+import { DEVICE_COOKIE_NAME } from "@/lib/auth/device-session";
 import type { Profile, StaffPermissions, UserRole } from "@/types/database";
 
 /**
@@ -60,6 +62,17 @@ export const getAuthenticatedProfile = cache(async (): Promise<Profile | null> =
     const transportCheck = await findEnrolledTransportStudent(supabase, profile.email);
     if (!transportCheck.enrolled) {
       return null;
+    }
+
+    // Strict Single-Device Lock: if active_device_token is bound on profile, require matching cookie
+    const activeToken = (profile as { active_device_token?: string | null })
+      .active_device_token;
+    if (activeToken) {
+      const cookieStore = await cookies();
+      const deviceCookie = cookieStore.get(DEVICE_COOKIE_NAME)?.value;
+      if (!deviceCookie || deviceCookie !== activeToken) {
+        return null;
+      }
     }
   }
 

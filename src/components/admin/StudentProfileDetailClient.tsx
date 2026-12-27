@@ -13,6 +13,7 @@ import {
   Edit3,
   Save,
   Loader2,
+  Smartphone,
 } from "lucide-react";
 import { StudentIdCard } from "@/components/barcode/StudentIdCard";
 import type { CollegeSettings, Department, Student } from "@/types/database";
@@ -34,6 +35,7 @@ export function StudentProfileDetailClient({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState(false);
+  const [unlockingDevice, setUnlockingDevice] = useState(false);
   const [message, setMessage] = useState<string | null>(
     justCreated
       ? "Student registered successfully and Code 128 barcode generated automatically."
@@ -96,6 +98,26 @@ export function StudentProfileDetailClient({
     }
   }
 
+  async function handleUnlockDevice() {
+    setUnlockingDevice(true);
+    try {
+      const res = await fetch(`/api/students/${student.id}`, {
+        method: "POST",
+      });
+      const json = (await res.json().catch(() => ({}))) as {
+        message?: string;
+        error?: string;
+      };
+      setMessage(
+        res.ok
+          ? json.message || "Student device lock cleared."
+          : json.error || "Could not unlock student device."
+      );
+    } finally {
+      setUnlockingDevice(false);
+    }
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
@@ -125,6 +147,20 @@ export function StudentProfileDetailClient({
             <Table2 className="w-4 h-4 text-teal-700" />
             View Attendance Register
           </Link>
+          <button
+            type="button"
+            disabled={unlockingDevice}
+            onClick={handleUnlockDevice}
+            title="Clear active single-device login lock so the student can log in on a new phone"
+            className="inline-flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 px-4 py-2 text-sm font-semibold text-amber-900 cursor-pointer disabled:opacity-60"
+          >
+            {unlockingDevice ? (
+              <Loader2 className="w-4 h-4 animate-spin text-amber-700" />
+            ) : (
+              <Smartphone className="w-4 h-4 text-amber-700" />
+            )}
+            Unlock Device
+          </button>
           <button
             type="button"
             onClick={() => setEditing((v) => !v)}

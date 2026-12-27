@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
+import {
+  DEVICE_COOKIE_NAME,
+  getDeviceCookieOptions,
+} from "@/lib/auth/device-session";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { ensureStudentOnboarding } from "@/lib/auth/student-onboarding";
@@ -49,15 +53,16 @@ export async function GET(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   if (!user || !user.email) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return NextResponse.redirect(`${origin}/login?error=oauth-failed`);
   }
 
+  const incomingDeviceToken = request.cookies.get(DEVICE_COOKIE_NAME)?.value;
   const admin = createSupabaseAdminClient();
-  const outcome = await ensureStudentOnboarding(admin, user);
+  const outcome = await ensureStudentOnboarding(admin, user, incomingDeviceToken);
 
   if (!outcome.ok) {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut({ scope: "local" });
     return NextResponse.redirect(`${origin}/login?error=${outcome.errorCode}`);
   }
 
@@ -71,5 +76,13 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/driver/bus-tracker`);
   }
 
-  return NextResponse.redirect(`${origin}/student/dashboard`);
+  const response = NextResponse.redirect(`${origin}/student/dashboard`);
+  if (outcome.deviceToken) {
+    response.cookies.set(
+      DEVICE_COOKIE_NAME,
+      outcome.deviceToken,
+      getDeviceCookieOptions()
+    );
+  }
+  return response;
 }

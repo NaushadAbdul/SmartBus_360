@@ -42,6 +42,8 @@ function LoginContent() {
     switch (code) {
       case "personal-account-blocked":
         return `Personal Google or email accounts are blocked. Students must sign in using their official ${STUDENT_ALLOWED_DOMAIN} account.`;
+      case "multi-device-restricted":
+        return "This student account is already logged in on another device. Only one active device is permitted per student — you have been automatically logged out.";
       case "not-in-transport-roster":
         return "Access denied: your student ID is not listed in the College Bus Transport Management enrollment roster. Only bus-enrolled students can access this portal.";
       case "unverified-email":
@@ -180,15 +182,28 @@ function LoginContent() {
             router.refresh();
             return;
           }
+          const ensureJson = (await ensureRes.json().catch(() => ({}))) as {
+            error?: string;
+          };
+          await supabase.auth.signOut({ scope: "local" });
+          setError(
+            ensureJson.error === "multi-device-restricted"
+              ? "This student account is already logged in on another device. Only one active device is permitted per student."
+              : ensureJson.error === "not-in-transport-roster"
+                ? "Access denied: your student ID is not listed in the College Bus Transport Management enrollment roster. Only bus-enrolled students can access this portal."
+                : "Account profile not found. Contact your college administrator."
+          );
+          setLoading(false);
+          return;
         }
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setError("Account profile not found. Contact your college administrator.");
         setLoading(false);
         return;
       }
 
       if (!profile.is_active) {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         setError("Your account has been deactivated. Contact administration.");
         setLoading(false);
         return;
@@ -199,7 +214,7 @@ function LoginContent() {
           !isInstitutionalStudentEmail(profile.email) ||
           !isInstitutionalStudentEmail(data.user.email || "")
         ) {
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: "local" });
           setError(
             `Personal email accounts cannot log in. Only official ${STUDENT_ALLOWED_DOMAIN} student emails are permitted.`
           );
@@ -207,7 +222,7 @@ function LoginContent() {
           return;
         }
         if (!data.user.email_confirmed_at) {
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: "local" });
           setShowResendVerification(true);
           setError(
             "Please verify your @amritasai.org.in email address before accessing the Student Portal."
@@ -222,11 +237,13 @@ function LoginContent() {
           const tvJson = (await transportVerifyRes.json().catch(() => ({}))) as {
             error?: string;
           };
-          await supabase.auth.signOut();
+          await supabase.auth.signOut({ scope: "local" });
           setError(
-            tvJson.error === "not-in-transport-roster"
-              ? "Access denied: your student ID is not listed in the College Bus Transport Management enrollment roster. Only bus-enrolled students can access this portal."
-              : "Your transport enrollment could not be verified. Contact the Transport Administrator."
+            tvJson.error === "multi-device-restricted"
+              ? "This student account is already logged in on another device. Only one active device is permitted per student — you have been automatically logged out."
+              : tvJson.error === "not-in-transport-roster"
+                ? "Access denied: your student ID is not listed in the College Bus Transport Management enrollment roster. Only bus-enrolled students can access this portal."
+                : "Your transport enrollment could not be verified. Contact the Transport Administrator."
           );
           setLoading(false);
           return;

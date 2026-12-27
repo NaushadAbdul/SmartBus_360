@@ -4,6 +4,7 @@ import type { SupabaseClient, User } from "@supabase/supabase-js";
 import { generateOpaqueBarcodeValue } from "@/lib/utils/barcode";
 import { isInstitutionalStudentEmail } from "@/lib/validators/schemas";
 import { findEnrolledTransportStudent } from "@/lib/auth/transport-roster";
+import { claimOrValidateStudentDeviceSession } from "@/lib/auth/device-session";
 import { cacheInvalidatePrefix } from "@/lib/cache/redis";
 
 const ROLL_BRANCH_CODE_MAP: Record<string, string[]> = {
@@ -136,6 +137,7 @@ export type StudentOnboardingResult =
       ok: true;
       role: "ADMIN" | "STAFF" | "STUDENT" | "DRIVER";
       created?: boolean;
+      deviceToken?: string;
     }
   | {
       ok: false;
@@ -143,13 +145,15 @@ export type StudentOnboardingResult =
         | "personal-account-blocked"
         | "unverified-email"
         | "not-in-transport-roster"
+        | "multi-device-restricted"
         | "account-disabled"
         | "oauth-failed";
     };
 
 export async function ensureStudentOnboarding(
   admin: SupabaseClient,
-  user: User
+  user: User,
+  incomingDeviceToken?: string | null
 ): Promise<StudentOnboardingResult> {
   if (!user.email) {
     return { ok: false, errorCode: "oauth-failed" };
@@ -304,7 +308,21 @@ export async function ensureStudentOnboarding(
         .catch(() => null);
     }
 
-    return { ok: true, role: "STUDENT", created: false };
+    const deviceOutcome = await claimOrValidateStudentDeviceSession(
+      admin,
+      user.id,
+      incomingDeviceToken
+    );
+    if (!deviceOutcome.allowed) {
+      return { ok: false, errorCode: "multi-device-restricted" };
+    }
+
+    return {
+      ok: true,
+      role: "STUDENT",
+      created: false,
+      deviceToken: deviceOutcome.deviceToken,
+    };
   }
 
   // 4. Auto-provision enrolled transport student profile, student row, and Code 128 barcode
@@ -450,5 +468,16 @@ export async function ensureStudentOnboarding(
     cacheInvalidatePrefix("cache:reports"),
   ]);
 
-  return { ok: true, role: "STUDENT", created: true };
+  const deviceOutcome = await claimOrValidateStudentDeviceSession(
+    admin,
+    user.id,
+    incomingDeviceToken
+  );
+
+  return {
+    ok: true,
+    role: "STUDENT",
+    created: true,
+    deviceToken: deviceOutcome.allowed ? deviceOutcome.deviceToken : undefined,
+  };
 }

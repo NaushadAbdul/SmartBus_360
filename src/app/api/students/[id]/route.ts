@@ -115,3 +115,59 @@ export async function PATCH(
 
   return NextResponse.json({ student: updated });
 }
+
+/**
+ * POST /api/students/[id]
+ * Admin action to unlock a student's active single-device lock when they switch
+ * phones or clear browser storage without logging out first.
+ */
+export async function POST(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireApiRole(["ADMIN"]);
+  if ("errorResponse" in auth) return auth.errorResponse;
+
+  const { id } = await context.params;
+  if (!uuidSchema.safeParse(id).success) {
+    return NextResponse.json({ error: "Invalid student UUID" }, { status: 400 });
+  }
+
+  const admin = createSupabaseAdminClient();
+  const { data: student, error } = await admin
+    .from("students")
+    .select("id, user_id, full_name")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (error || !student) {
+    return NextResponse.json({ error: "Student not found" }, { status: 404 });
+  }
+
+  if (!student.user_id) {
+    return NextResponse.json({
+      ok: true,
+      message: "Student has not signed in to the portal yet; no device lock to clear.",
+    });
+  }
+
+  const { error: resetErr } = await admin
+    .from("profiles")
+    .update({
+      active_device_token: null,
+      active_device_updated_at: new Date().toISOString(),
+    })
+    .eq("id", student.user_id);
+
+  if (resetErr && !/column .* does not exist/i.test(resetErr.message || "")) {
+    return NextResponse.json(
+      { error: resetErr.message || "Failed to unlock student device session" },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({
+    ok: true,
+    message: `Device lock cleared for ${student.full_name}. Student can now log in on a new device.`,
+  });
+}
