@@ -41,11 +41,12 @@ export default async function StaffDashboardPage() {
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#13294b] to-teal-500" />
           <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
             Today&apos;s Present
           </p>
-          <p className="font-display font-extrabold text-3xl text-slate-900 mt-2">
+          <p className="font-display font-extrabold text-3xl text-slate-900 mt-2 tabular-nums">
             {todayPresentCount ?? 0}
           </p>
           <p className="text-xs text-slate-500 mt-1">
@@ -53,7 +54,7 @@ export default async function StaffDashboardPage() {
           </p>
         </div>
 
-        <div className="sm:col-span-2 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+        <div className="sm:col-span-2 card-premium rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
             <ShieldCheck className="w-4 h-4 text-teal-700" />
             Admin-Assigned Permissions

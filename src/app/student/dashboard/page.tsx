@@ -67,8 +67,9 @@ export default async function StudentDashboardPage() {
 
       {/* Identity & Personal Barcode Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <div className="w-24 h-28 rounded-2xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+        <div className="lg:col-span-7 card-premium rounded-2xl p-6 relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center gap-5">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#13294b] via-teal-500 to-emerald-400" />
+          <div className="w-24 h-28 rounded-2xl border-2 border-slate-200/80 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center shadow-xs">
             {student.photo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -119,7 +120,7 @@ export default async function StudentDashboardPage() {
         </div>
 
         {/* Personal Barcode Widget */}
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between">
+        <div className="lg:col-span-5 card-premium rounded-2xl p-5 flex flex-col justify-between">
           <div className="flex items-center justify-between gap-2">
             <div>
               <div className="flex items-center gap-2">
@@ -159,53 +160,57 @@ export default async function StudentDashboardPage() {
 
       {/* KPI Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-slate-800" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Working Days
             </span>
             <CalendarCheck className="w-4 h-4 text-slate-600" />
           </div>
-          <p className="font-display font-extrabold text-3xl text-slate-900 mt-2">
+          <p className="font-display font-extrabold text-3xl text-slate-900 mt-2 tabular-nums">
             {register.annualWorkingDays}
           </p>
           <p className="text-xs text-slate-500 mt-1">Academic year {register.calendarYear}</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-emerald-500" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Present
             </span>
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
           </div>
-          <p className="font-display font-extrabold text-3xl text-emerald-700 mt-2">
+          <p className="font-display font-extrabold text-3xl text-emerald-700 mt-2 tabular-nums">
             {register.annualP}
           </p>
           <p className="text-xs text-slate-500 mt-1">Verified attendance days</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-rose-500" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Total Absent
             </span>
             <XCircle className="w-4 h-4 text-rose-600" />
           </div>
-          <p className="font-display font-extrabold text-3xl text-rose-700 mt-2">
+          <p className="font-display font-extrabold text-3xl text-rose-700 mt-2 tabular-nums">
             {register.annualA}
           </p>
           <p className="text-xs text-slate-500 mt-1">Finalized working days missed</p>
         </div>
 
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5 relative overflow-hidden">
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#13294b] to-teal-500" />
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
               Attendance %
             </span>
             <Percent className="w-4 h-4 text-teal-700" />
           </div>
-          <p className="font-display font-extrabold text-3xl text-[#13294b] mt-2">
+          <p className="font-display font-extrabold text-3xl text-[#13294b] mt-2 tabular-nums">
             {register.annualPercentage}%
           </p>
           <p className="text-xs text-slate-500 mt-1">Overall academic rate</p>
@@ -213,7 +218,7 @@ export default async function StudentDashboardPage() {
       </div>
 
       {/* Monthly Summary */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+      <div className="card-premium rounded-2xl p-6 space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="font-display font-bold text-base text-slate-900">
             Monthly Attendance Summary ({register.calendarYear})

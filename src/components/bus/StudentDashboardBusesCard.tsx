@@ -116,7 +116,7 @@ export function StudentDashboardBusesCard({
     .slice(0, 6);
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-6 shadow-xs space-y-4">
+    <div className="card-premium rounded-2xl p-6 space-y-4">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Bus className="w-5 h-5 text-teal-700" />

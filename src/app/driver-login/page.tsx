@@ -80,16 +80,29 @@ export default function DriverLoginPage() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#0b192c] via-[#13294b] to-[#0f2942] px-4 py-12">
-      <div className="w-full max-w-md bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden">
-        <div className="bg-[#0b192c] px-7 py-6 text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/amrita-sai-logo.webp"
-              alt="Amrita Sai Logo"
-              className="w-11 h-11 rounded-full object-contain shrink-0"
-            />
+    <div className="relative min-h-screen flex items-center justify-center bg-[#071222] px-4 py-12 overflow-hidden">
+      <div className="pointer-events-none absolute inset-0 bg-campus-grid opacity-70" />
+      <div
+        className="pointer-events-none absolute -top-32 -left-24 w-[460px] h-[460px] rounded-full opacity-25 blur-3xl"
+        style={{ background: "radial-gradient(circle, #10b981 0%, transparent 70%)" }}
+      />
+      <div
+        className="pointer-events-none absolute -bottom-32 -right-24 w-[460px] h-[460px] rounded-full opacity-20 blur-3xl"
+        style={{ background: "radial-gradient(circle, #0ea5e9 0%, transparent 70%)" }}
+      />
+
+      <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-[0_24px_60px_-15px_rgba(0,0,0,0.5)] border border-white/20 overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400" />
+        <div className="bg-[#081529] px-7 py-6 text-white flex items-center justify-between border-b border-slate-800/80">
+          <div className="flex items-center gap-3.5">
+            <div className="p-0.5 rounded-full bg-gradient-to-br from-emerald-400/70 to-teal-400/50">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/amrita-sai-logo.webp"
+                alt="Amrita Sai Logo"
+                className="w-11 h-11 rounded-full object-contain bg-white shrink-0"
+              />
+            </div>
             <div>
               <h1 className="font-display font-bold text-lg tracking-tight">
                 Amrita Sai Driver
@@ -99,7 +112,9 @@ export default function DriverLoginPage() {
               </p>
             </div>
           </div>
-          <Bus className="w-5 h-5 text-teal-400" />
+          <span className="p-2 rounded-xl bg-emerald-400/10 border border-emerald-400/25">
+            <Bus className="w-5 h-5 text-emerald-300" />
+          </span>
         </div>
 
         <div className="p-7 space-y-5">
@@ -161,7 +176,7 @@ export default function DriverLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-colors shadow-sm cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
             >
               {loading ? (
                 <>

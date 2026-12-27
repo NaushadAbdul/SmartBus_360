@@ -205,25 +205,32 @@ export function AdminDashboardBusesCard({
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+    <div className="card-premium rounded-2xl p-5 sm:p-6 space-y-5">
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div className="flex items-start gap-2.5">
-          <span className="p-2.5 rounded-xl bg-teal-50 border border-teal-200 text-teal-700 shrink-0">
+        <div className="flex items-start gap-3">
+          <span className="p-2.5 rounded-xl bg-gradient-to-br from-teal-50 to-emerald-50 border border-teal-200/80 text-teal-700 shrink-0 shadow-xs">
             <Bus className="w-5 h-5" />
           </span>
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-display font-bold text-base text-slate-900">
+              <h2 className="font-display font-bold text-base sm:text-lg text-slate-900">
                 Live Campus Bus Tracker
               </h2>
               <span
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
                   liveCount > 0
-                    ? "bg-emerald-100 text-emerald-800 border-emerald-300"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-300"
                     : "bg-slate-100 text-slate-600 border-slate-200"
                 }`}
               >
-                <Radio className="w-3 h-3" />
+                {liveCount > 0 ? (
+                  <span className="relative flex h-2 w-2">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                  </span>
+                ) : (
+                  <Radio className="w-3 h-3" />
+                )}
                 {liveCount} Live ON ROUTE
               </span>
             </div>

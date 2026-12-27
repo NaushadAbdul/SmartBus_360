@@ -191,14 +191,14 @@ export function AdminDashboardClient({
       </div>
 
       {/* Barcode Active Schedule & Instant Control Panel */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs space-y-4">
+      <div className="card-premium rounded-2xl p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
             <span
-              className={`p-2.5 rounded-xl border shrink-0 ${
+              className={`p-2.5 rounded-xl border shrink-0 shadow-xs ${
                 liveBarcodeWindow.isActive
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : "bg-amber-50 text-amber-700 border-amber-200"
+                  ? "bg-gradient-to-br from-emerald-50 to-teal-50 text-emerald-700 border-emerald-200/80"
+                  : "bg-gradient-to-br from-amber-50 to-orange-50 text-amber-700 border-amber-200/80"
               }`}
             >
               <QrCode className="w-5 h-5" />
@@ -211,11 +211,18 @@ export function AdminDashboardClient({
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold border ${
                     liveBarcodeWindow.isActive
-                      ? "bg-emerald-100 text-emerald-800 border-emerald-300"
-                      : "bg-rose-100 text-rose-800 border-rose-300"
+                      ? "bg-emerald-50 text-emerald-800 border-emerald-300"
+                      : "bg-rose-50 text-rose-800 border-rose-300"
                   }`}
                 >
-                  <Power className="w-3 h-3" />
+                  {liveBarcodeWindow.isActive ? (
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
+                    </span>
+                  ) : (
+                    <Power className="w-3 h-3" />
+                  )}
                   {liveBarcodeWindow.statusLabel}
                 </span>
               </div>
@@ -408,8 +415,21 @@ export function AdminDashboardClient({
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: idx * 0.04 }}
-              className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs flex flex-col justify-between"
+              className="card-premium rounded-2xl p-5 relative overflow-hidden flex flex-col justify-between transition-transform hover:-translate-y-0.5"
             >
+              <div
+                className={`absolute inset-x-0 top-0 h-1 ${
+                  idx === 0
+                    ? "bg-[#13294b]"
+                    : idx === 1
+                      ? "bg-teal-500"
+                      : idx === 2
+                        ? "bg-emerald-500"
+                        : idx === 3
+                          ? "bg-rose-500"
+                          : "bg-sky-500"
+                }`}
+              />
               <div className="flex items-center justify-between">
                 <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                   {card.label}
@@ -419,7 +439,7 @@ export function AdminDashboardClient({
                 </span>
               </div>
               <div className="mt-3">
-                <p className="font-display font-extrabold text-3xl text-slate-900">
+                <p className="font-display font-extrabold text-3xl text-slate-900 tabular-nums">
                   {card.value}
                 </p>
                 <p className="text-xs text-slate-500 mt-1">{card.sub}</p>
@@ -431,7 +451,7 @@ export function AdminDashboardClient({
 
       {/* Department Breakdown & Monthly Trends */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+        <div className="lg:col-span-5 card-premium rounded-2xl p-6">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
               <Building2 className="w-4 h-4 text-teal-700" />
@@ -471,7 +491,7 @@ export function AdminDashboardClient({
           </div>
         </div>
 
-        <div className="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-6 shadow-xs">
+        <div className="lg:col-span-7 card-premium rounded-2xl p-6">
           <div className="flex items-center justify-between mb-5">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-teal-700" />
@@ -527,7 +547,7 @@ export function AdminDashboardClient({
       {/* Live Tables: Recent Scans, Recent Attendance, Recent Registrations */}
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {/* Recent Barcode Scans */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display font-bold text-base text-slate-900">
               Recent Barcode Scans
@@ -576,7 +596,7 @@ export function AdminDashboardClient({
         </div>
 
         {/* Recent Attendance Records */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display font-bold text-base text-slate-900">
               Recent Attendance Records
@@ -624,7 +644,7 @@ export function AdminDashboardClient({
         </div>
 
         {/* Recent Student Registrations */}
-        <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs">
+        <div className="card-premium rounded-2xl p-5">
           <div className="flex items-center justify-between mb-4">
             <h2 className="font-display font-bold text-base text-slate-900">
               Recent Registrations
