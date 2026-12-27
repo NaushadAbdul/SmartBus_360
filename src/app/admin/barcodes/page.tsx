@@ -1,19 +1,16 @@
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import {
+  enrichBarcodesWithBusInfo,
+  selectBarcodesWithStudent,
+} from "@/lib/data/barcodes";
 import { BarcodeManagementClient } from "@/components/admin/BarcodeManagementClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminBarcodesPage() {
   const admin = createSupabaseAdminClient();
-  const { data } = await admin
-    .from("barcodes")
-    .select(
-      `
-      *,
-      student:students(id, student_id, full_name, roll_number, year, section, status, department:departments(code, name))
-    `
-    )
-    .order("created_at", { ascending: false });
+  const { data } = await selectBarcodesWithStudent(admin);
+  const enriched = await enrichBarcodesWithBusInfo(admin, data);
 
-  return <BarcodeManagementClient initialBarcodes={(data ?? []) as never[]} />;
+  return <BarcodeManagementClient initialBarcodes={enriched} />;
 }

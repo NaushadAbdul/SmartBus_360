@@ -351,3 +351,27 @@ test("Bus route lists match official Excel transport routes across Driver, Stude
   const busesSrc = fs.readFileSync(path.resolve("src/lib/data/buses.ts"), "utf8");
   assert.ok(busesSrc.includes("getBusRouteForCode"));
 });
+
+test("Admin barcodes are enriched and organized into individual bus files", () => {
+  const barcodeDataSrc = fs.readFileSync(
+    path.resolve("src/lib/data/barcodes.ts"),
+    "utf8"
+  );
+  assert.ok(barcodeDataSrc.includes("enrichBarcodesWithBusInfo"));
+  assert.ok(barcodeDataSrc.includes("getAllStaticTransportRoster"));
+
+  const barcodePageSrc = fs.readFileSync(
+    path.resolve("src/app/admin/barcodes/page.tsx"),
+    "utf8"
+  );
+  assert.ok(barcodePageSrc.includes("enrichBarcodesWithBusInfo"));
+
+  const barcodeClientSrc = fs.readFileSync(
+    path.resolve("src/components/admin/BarcodeManagementClient.tsx"),
+    "utf8"
+  );
+  assert.ok(barcodeClientSrc.includes("ROSTER_BUS_ROUTES"));
+  assert.ok(barcodeClientSrc.includes("downloadBusHtmlBarcodeSheet"));
+  assert.ok(barcodeClientSrc.includes("downloadBusCsvFile"));
+  assert.ok(barcodeClientSrc.includes("Individual Bus Files"));
+});
