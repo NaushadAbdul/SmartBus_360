@@ -11,6 +11,7 @@ export default async function StaffLayout({ children }: { children: React.ReactN
   const perms = profile.staff_permissions;
   const navItems: NavItem[] = [
     { label: "Dashboard", href: "/staff/dashboard", icon: "dashboard" },
+    { label: "Bus Tracker", href: "/staff/live-buses", icon: "bus" },
   ];
   if (profile.role === "ADMIN" || perms?.can_scan) {
     navItems.push({ label: "Scan Attendance", href: "/staff/scan-attendance", icon: "scan" });

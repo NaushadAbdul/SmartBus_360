@@ -111,6 +111,15 @@ test("Bus GPS tracking migration, APIs, and pages are wired with RLS and auth", 
     "Admin dashboard must include the live bus tracker panel"
   );
   assert.ok(fs.existsSync(path.resolve("src/components/bus/AdminDashboardBusesCard.tsx")));
+  assert.ok(fs.existsSync(path.resolve("src/app/staff/live-buses/page.tsx")));
+  const staffDashSrc = fs.readFileSync(
+    path.resolve("src/app/staff/dashboard/page.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    staffDashSrc.includes("AdminDashboardBusesCard"),
+    "Staff dashboard must include live bus tracking of all buses"
+  );
   const nextCfg = fs.readFileSync(path.resolve("next.config.ts"), "utf8");
   assert.ok(
     nextCfg.includes("geolocation=(self)"),

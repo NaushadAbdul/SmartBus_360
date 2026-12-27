@@ -1,8 +1,10 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
+import { getBusFleet } from "@/lib/data/buses";
 import { getISTDateString } from "@/lib/utils/ist-date";
-import { ScanLine, ClipboardCheck, ShieldCheck, CheckCircle2 } from "lucide-react";
+import { AdminDashboardBusesCard } from "@/components/bus/AdminDashboardBusesCard";
+import { ScanLine, ClipboardCheck, ShieldCheck, CheckCircle2, Bus } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -11,17 +13,19 @@ export default async function StaffDashboardPage() {
   const admin = createSupabaseAdminClient();
   const today = getISTDateString();
 
-  const [{ count: todayPresentCount }, { count: activeStudentCount }] = await Promise.all([
-    admin
-      .from("attendance")
-      .select("id", { count: "exact", head: true })
-      .eq("attendance_date", today)
-      .eq("status", "PRESENT"),
-    admin
-      .from("students")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "ACTIVE"),
-  ]);
+  const [{ count: todayPresentCount }, { count: activeStudentCount }, fleet] =
+    await Promise.all([
+      admin
+        .from("attendance")
+        .select("id", { count: "exact", head: true })
+        .eq("attendance_date", today)
+        .eq("status", "PRESENT"),
+      admin
+        .from("students")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "ACTIVE"),
+      getBusFleet({ includeInactive: false, includeDeviceKey: false }),
+    ]);
 
   const perms = profile.staff_permissions;
 
@@ -114,7 +118,30 @@ export default async function StaffDashboardPage() {
             <ClipboardCheck className="w-8 h-8 text-teal-700" />
           </Link>
         )}
+
+        <Link
+          href="/staff/live-buses"
+          className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-center justify-between transition-colors shadow-xs"
+        >
+          <div>
+            <h2 className="font-display font-bold text-lg text-slate-900">
+              Live Bus Tracker (All Buses)
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Track every campus bus route, GPS coordinates, ETA, and passenger counts
+            </p>
+          </div>
+          <Bus className="w-8 h-8 text-teal-700" />
+        </Link>
       </div>
+
+      {/* Live Campus Bus Tracker & Seat Availability */}
+      <AdminDashboardBusesCard
+        initialSchemaReady={fleet.schemaReady}
+        initialBuses={fleet.buses}
+        manageHref="/staff/live-buses"
+        manageLabel="Open Full Tracker"
+      />
     </div>
   );
 }

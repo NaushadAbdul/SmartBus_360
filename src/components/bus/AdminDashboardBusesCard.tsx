@@ -26,9 +26,13 @@ import type { BusLiveLocation, BusTripStatus, BusWithRelations } from "@/types/d
 export function AdminDashboardBusesCard({
   initialSchemaReady,
   initialBuses,
+  manageHref = "/admin/buses",
+  manageLabel = "Manage Fleet",
 }: {
   initialSchemaReady: boolean;
   initialBuses: BusWithRelations[];
+  manageHref?: string;
+  manageLabel?: string;
 }) {
   const [buses, setBuses] = useState<BusWithRelations[]>(initialBuses);
   const [filterMode, setFilterMode] = useState<"ALL" | "LIVE">("ALL");
@@ -265,10 +269,10 @@ export function AdminDashboardBusesCard({
           </button>
 
           <Link
-            href="/admin/buses"
+            href={manageHref}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white px-4 py-2 text-xs font-semibold"
           >
-            Manage Fleet <ArrowRight className="w-3.5 h-3.5 text-teal-300" />
+            {manageLabel} <ArrowRight className="w-3.5 h-3.5 text-teal-300" />
           </Link>
         </div>
       </div>
