@@ -70,6 +70,9 @@ export function DriverGpsBroadcasterClient({
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
   const lastPingAtRef = useRef(0);
   const firstPingSentRef = useRef(false);
+  const broadcastActiveRef = useRef(false);
+  const tripGenerationRef = useRef(0);
+  const pingAbortRef = useRef<AbortController | null>(null);
   const selectedBusCodeRef = useRef(selectedBusCode);
   const driverPhoneRef = useRef(driverPhone);
   const routeNameRef = useRef(routeName);
@@ -116,6 +119,13 @@ export function DriverGpsBroadcasterClient({
   );
 
   const stopBroadcastOnly = useCallback(async () => {
+    broadcastActiveRef.current = false;
+    tripGenerationRef.current += 1;
+    firstPingSentRef.current = false;
+    if (pingAbortRef.current) {
+      pingAbortRef.current.abort();
+      pingAbortRef.current = null;
+    }
     if (watchIdRef.current !== null && navigator.geolocation) {
       navigator.geolocation.clearWatch(watchIdRef.current);
       watchIdRef.current = null;
@@ -135,6 +145,8 @@ export function DriverGpsBroadcasterClient({
   }, [stopBroadcastOnly]);
 
   const sendLocationPing = useCallback(async (pos: GeolocationPosition, isStart = false) => {
+    if (!broadcastActiveRef.current) return;
+    const activeGen = tripGenerationRef.current;
     const now = Date.now();
     if (!isStart && now - lastPingAtRef.current < 3500) return;
     lastPingAtRef.current = now;
@@ -146,10 +158,14 @@ export function DriverGpsBroadcasterClient({
     const lat = Number(pos.coords.latitude.toFixed(6));
     const lng = Number(pos.coords.longitude.toFixed(6));
 
+    const controller = new AbortController();
+    pingAbortRef.current = controller;
+
     try {
       const res = await fetch("/api/buses/location", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           bus_code: selectedBusCodeRef.current,
           driver_phone: driverPhoneRef.current.trim() || null,
@@ -174,6 +190,9 @@ export function DriverGpsBroadcasterClient({
         live_location?: BusLiveLocation;
       };
 
+      if (!broadcastActiveRef.current || tripGenerationRef.current !== activeGen) {
+        return;
+      }
       if (!res.ok) {
         setError(json.error || "Failed to send GPS update.");
         setStartingGps(false);
@@ -241,7 +260,11 @@ export function DriverGpsBroadcasterClient({
           );
         });
       }
-    } catch {
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      if (!broadcastActiveRef.current) return;
       setError("Network error while sending GPS location.");
       setStartingGps(false);
     }
@@ -262,6 +285,8 @@ export function DriverGpsBroadcasterClient({
     setStartingGps(true);
     lastPingAtRef.current = 0;
     firstPingSentRef.current = false;
+    broadcastActiveRef.current = true;
+    tripGenerationRef.current += 1;
 
     const navWithWakeLock = navigator as Navigator & {
       wakeLock?: { request: (type: "screen") => Promise<WakeLockSentinelLike> };

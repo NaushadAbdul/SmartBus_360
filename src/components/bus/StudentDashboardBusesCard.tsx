@@ -105,14 +105,11 @@ export function StudentDashboardBusesCard({
     };
   }, [refreshFleet]);
 
-  if (buses.length === 0) return null;
+  const liveBuses = buses.filter((b) => b.trip_status === "ON_ROUTE");
+  if (liveBuses.length === 0) return null;
 
-  const topBuses = [...buses]
-    .sort((a, b) => {
-      const aLive = a.trip_status === "ON_ROUTE" ? 1 : 0;
-      const bLive = b.trip_status === "ON_ROUTE" ? 1 : 0;
-      return bLive - aLive || (b.boarded_count ?? 0) - (a.boarded_count ?? 0);
-    })
+  const topBuses = [...liveBuses]
+    .sort((a, b) => (b.boarded_count ?? 0) - (a.boarded_count ?? 0))
     .slice(0, 6);
 
   return (

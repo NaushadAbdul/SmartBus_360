@@ -244,4 +244,12 @@ test("TransportHelpWidget integrates WhatsApp and Call popup for +91 94907 97533
     "utf8"
   );
   assert.ok(studentLayoutSrc.includes("TransportHelpWidget"));
+  const studentBusesCardSrc = fs.readFileSync(
+    path.resolve("src/components/bus/StudentDashboardBusesCard.tsx"),
+    "utf8"
+  );
+  assert.ok(
+    studentBusesCardSrc.includes('buses.filter((b) => b.trip_status === "ON_ROUTE")'),
+    "Student dashboard bus card must only show ON_ROUTE live buses and hide stopped buses"
+  );
 });
