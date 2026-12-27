@@ -80,22 +80,20 @@ export default function DriverLoginPage() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-[#071222] px-4 py-12 overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-campus-grid opacity-70" />
+    <div className="relative min-h-screen flex items-center justify-center bg-[#faf9f6] px-4 py-12 overflow-hidden">
       <div
-        className="pointer-events-none absolute -top-32 -left-24 w-[460px] h-[460px] rounded-full opacity-25 blur-3xl"
-        style={{ background: "radial-gradient(circle, #10b981 0%, transparent 70%)" }}
-      />
-      <div
-        className="pointer-events-none absolute -bottom-32 -right-24 w-[460px] h-[460px] rounded-full opacity-20 blur-3xl"
-        style={{ background: "radial-gradient(circle, #0ea5e9 0%, transparent 70%)" }}
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 12% 18%, rgba(23, 63, 53, 0.1) 0%, transparent 45%), radial-gradient(circle at 86% 84%, rgba(223, 97, 48, 0.09) 0%, transparent 45%)",
+        }}
       />
 
-      <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-[0_24px_60px_-15px_rgba(0,0,0,0.5)] border border-white/20 overflow-hidden">
-        <div className="h-1.5 w-full bg-gradient-to-r from-emerald-400 via-teal-400 to-sky-400" />
-        <div className="bg-[#081529] px-7 py-6 text-white flex items-center justify-between border-b border-slate-800/80">
+      <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-[0_24px_60px_-15px_rgba(23,63,53,0.18)] border border-[#e6e3da] overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#173f35] via-[#246353] to-[#df6130]" />
+        <div className="bg-[#173f35] px-7 py-6 text-white flex items-center justify-between">
           <div className="flex items-center gap-3.5">
-            <div className="p-0.5 rounded-full bg-gradient-to-br from-emerald-400/70 to-teal-400/50">
+            <div className="p-0.5 rounded-full bg-white/25">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/amrita-sai-logo.webp"
@@ -107,13 +105,13 @@ export default function DriverLoginPage() {
               <h1 className="font-display font-bold text-lg tracking-tight">
                 Amrita Sai Driver
               </h1>
-              <p className="text-xs text-slate-300">
+              <p className="text-xs text-emerald-100/90">
                 College Bus Fleet (Bus 1 – 33)
               </p>
             </div>
           </div>
-          <span className="p-2 rounded-xl bg-emerald-400/10 border border-emerald-400/25">
-            <Bus className="w-5 h-5 text-emerald-300" />
+          <span className="p-2 rounded-xl bg-white/10 border border-white/15">
+            <Bus className="w-5 h-5 text-[#ffb08f]" />
           </span>
         </div>
 
@@ -176,7 +174,7 @@ export default function DriverLoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-all shadow-md shadow-emerald-600/20 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-all shadow-md shadow-[#df6130]/20 cursor-pointer"
             >
               {loading ? (
                 <>

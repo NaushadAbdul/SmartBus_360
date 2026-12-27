@@ -131,9 +131,9 @@ export function StudentDashboardBusesCard({
         </div>
         <Link
           href="/student/bus-tracker"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white px-4 py-2 text-xs font-semibold shrink-0 self-start sm:self-auto"
+          className="inline-flex items-center gap-1.5 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white px-4 py-2 text-xs font-bold shrink-0 self-start sm:self-auto shadow-sm shadow-[#df6130]/20"
         >
-          Open Live Bus Map <ArrowRight className="w-3.5 h-3.5 text-teal-300" />
+          Open Live Bus Map <ArrowRight className="w-3.5 h-3.5 text-white" />
         </Link>
       </div>
 

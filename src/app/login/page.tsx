@@ -235,22 +235,20 @@ function LoginContent() {
   }
 
   return (
-    <div className="relative min-h-screen flex items-center justify-center bg-[#071222] px-4 py-12 overflow-hidden">
-      <div className="pointer-events-none absolute inset-0 bg-campus-grid opacity-70" />
+    <div className="relative min-h-screen flex items-center justify-center bg-[#faf9f6] px-4 py-12 overflow-hidden">
       <div
-        className="pointer-events-none absolute -top-32 -left-24 w-[460px] h-[460px] rounded-full opacity-25 blur-3xl"
-        style={{ background: "radial-gradient(circle, #14b8a6 0%, transparent 70%)" }}
-      />
-      <div
-        className="pointer-events-none absolute -bottom-32 -right-24 w-[460px] h-[460px] rounded-full opacity-20 blur-3xl"
-        style={{ background: "radial-gradient(circle, #38bdf8 0%, transparent 70%)" }}
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 12% 18%, rgba(23, 63, 53, 0.1) 0%, transparent 45%), radial-gradient(circle at 86% 84%, rgba(223, 97, 48, 0.09) 0%, transparent 45%)",
+        }}
       />
 
-      <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-[0_24px_60px_-15px_rgba(0,0,0,0.5)] border border-white/20 overflow-hidden">
-        <div className="h-1.5 w-full bg-gradient-to-r from-teal-400 via-emerald-400 to-sky-400" />
-        <div className="bg-[#081529] px-7 py-6 text-white flex items-center justify-between border-b border-slate-800/80">
+      <div className="relative z-10 w-full max-w-md bg-white rounded-3xl shadow-[0_24px_60px_-15px_rgba(23,63,53,0.18)] border border-[#e6e3da] overflow-hidden">
+        <div className="h-1.5 w-full bg-gradient-to-r from-[#df6130] via-[#ea7c4e] to-[#173f35]" />
+        <div className="bg-[#173f35] px-7 py-6 text-white flex items-center justify-between">
           <div className="flex items-center gap-3.5">
-            <div className="p-0.5 rounded-full bg-gradient-to-br from-teal-400/70 to-sky-400/50">
+            <div className="p-0.5 rounded-full bg-white/25">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src="/amrita-sai-logo.webp"
@@ -259,12 +257,12 @@ function LoginContent() {
               />
             </div>
             <div>
-              <h1 className="font-display font-bold text-lg tracking-tight">Amrita Sai</h1>
-              <p className="text-xs text-slate-300">Institutional Attendance &amp; Bus Portal</p>
+              <h1 className="font-display font-bold text-lg tracking-tight">Amrita Sai 360</h1>
+              <p className="text-xs text-emerald-100/90">Institutional Attendance &amp; Bus Portal</p>
             </div>
           </div>
-          <span className="p-2 rounded-xl bg-teal-400/10 border border-teal-400/25">
-            <ShieldCheck className="w-5 h-5 text-teal-300" />
+          <span className="p-2 rounded-xl bg-white/10 border border-white/15">
+            <ShieldCheck className="w-5 h-5 text-[#ffb08f]" />
           </span>
         </div>
 
@@ -409,7 +407,7 @@ function LoginContent() {
             <button
               type="submit"
               disabled={loading || googleLoading}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0e2240] to-[#173663] hover:from-[#13294b] hover:to-[#1d447b] disabled:opacity-60 text-white font-semibold py-3 text-sm transition-all shadow-md shadow-slate-900/15 cursor-pointer"
+              className="w-full inline-flex items-center justify-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] disabled:opacity-60 text-white font-bold py-3.5 text-sm transition-all shadow-md shadow-[#df6130]/20 cursor-pointer"
             >
               {loading ? (
                 <>
@@ -442,7 +440,7 @@ function LoginContent() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0b192c]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#faf9f6]" />}>
       <LoginContent />
     </Suspense>
   );

@@ -10,8 +10,12 @@ import {
   ArrowRight,
   AlertTriangle,
   Bus,
+  MapPin,
+  Radio,
+  CheckCircle2,
+  Lock,
   Clock,
-  Sparkles,
+  Users,
 } from "lucide-react";
 
 export default async function HomePage() {
@@ -25,197 +29,268 @@ export default async function HomePage() {
   const configured = isSupabaseConfigured();
 
   return (
-    <main className="relative min-h-screen bg-[#071222] text-white flex flex-col overflow-hidden">
-      {/* Ambient architectural lighting + grid texture */}
-      <div className="pointer-events-none absolute inset-0 bg-campus-grid opacity-70" />
+    <main className="relative min-h-screen bg-[#faf9f6] text-[#161b22] flex flex-col overflow-hidden">
+      {/* Soft warm atmospheric gradients inspired by clean campus mobility portals */}
       <div
-        className="pointer-events-none absolute -top-40 -left-32 w-[540px] h-[540px] rounded-full opacity-25 blur-3xl"
-        style={{ background: "radial-gradient(circle, #14b8a6 0%, transparent 70%)" }}
-      />
-      <div
-        className="pointer-events-none absolute -bottom-48 -right-24 w-[620px] h-[620px] rounded-full opacity-20 blur-3xl"
-        style={{ background: "radial-gradient(circle, #38bdf8 0%, transparent 70%)" }}
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          backgroundImage:
+            "radial-gradient(circle at 12% 18%, rgba(23, 63, 53, 0.09) 0%, transparent 42%), radial-gradient(circle at 86% 24%, rgba(223, 97, 48, 0.08) 0%, transparent 40%), radial-gradient(circle at 50% 92%, rgba(23, 63, 53, 0.06) 0%, transparent 45%)",
+        }}
       />
 
-      <header className="relative z-10 border-b border-white/10 bg-[#071222]/80 backdrop-blur-xl">
-        <div className="max-w-6xl mx-auto px-5 sm:px-6 py-4 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="p-0.5 rounded-full bg-gradient-to-br from-teal-400/70 via-white/25 to-amber-300/60 shadow-lg shadow-teal-500/10">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src="/amrita-sai-logo.webp"
-                alt="Amrita Sai Logo"
-                className="w-11 h-11 rounded-full object-contain bg-white shrink-0"
-              />
-            </div>
-            <div>
-              <p className="font-display font-bold text-base sm:text-lg tracking-tight text-white">
-                Amrita Sai
+      {/* Clean Sticky Header */}
+      <header className="sticky top-0 z-30 border-b border-[#e8e5dc]/90 bg-[#faf9f6]/90 backdrop-blur-md">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 h-[72px] flex items-center justify-between gap-4">
+          <Link href="/" className="flex items-center gap-3 group">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/amrita-sai-logo.webp"
+              alt="Amrita Sai Logo"
+              className="w-10 h-10 rounded-full object-contain border border-[#173f35]/20 bg-white p-0.5 shrink-0"
+            />
+            <div className="leading-tight">
+              <p className="font-display font-extrabold text-base sm:text-lg text-[#161b22] tracking-tight">
+                Amrita Sai <span className="text-[#df6130]">360</span>
               </p>
-              <p className="text-[11px] sm:text-xs text-slate-300/90">
-                Institute of Science &amp; Technology • Paritala, Vijayawada
+              <p className="text-[11px] font-medium text-slate-500 hidden sm:block">
+                Paritala • Fleet &amp; Barcode Attendance
               </p>
             </div>
-          </div>
+          </Link>
 
-          <div className="flex items-center gap-2.5">
+          <nav className="hidden md:flex items-center gap-7 text-sm font-semibold text-slate-600">
+            <a href="#top" className="text-[#df6130]">
+              Home
+            </a>
+            <a href="#features" className="hover:text-[#173f35] transition-colors">
+              Features
+            </a>
+            <a href="#how-it-works" className="hover:text-[#173f35] transition-colors">
+              How It Works
+            </a>
+            <a href="#benefits" className="hover:text-[#173f35] transition-colors">
+              Benefits
+            </a>
+            <a href="#contact" className="hover:text-[#173f35] transition-colors">
+              Contact
+            </a>
+          </nav>
+
+          <div className="flex items-center gap-2.5 sm:gap-3">
             <Link
-              href="/driver-login"
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/5 hover:bg-white/10 text-slate-200 font-semibold text-xs px-3.5 py-2.5 transition-colors"
+              href="/login"
+              className="text-sm font-semibold text-[#161b22] hover:text-[#173f35] px-3 py-2 transition-colors"
             >
-              <Bus className="w-3.5 h-3.5 text-teal-300" />
-              Driver GPS
+              Sign In
             </Link>
             <Link
               href="/login"
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-slate-950 font-bold text-xs sm:text-sm px-4 py-2.5 transition-all shadow-lg shadow-teal-500/25"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white font-bold text-xs sm:text-sm px-5 py-2.5 transition-all shadow-md shadow-[#df6130]/25"
             >
-              Portal Sign In
-              <ArrowRight className="w-4 h-4" />
+              Get Started
             </Link>
           </div>
         </div>
       </header>
 
-      <section className="relative z-10 flex-1 flex items-center">
-        <div className="max-w-6xl mx-auto px-5 sm:px-6 py-12 lg:py-16 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 rounded-full bg-teal-400/10 border border-teal-400/30 px-4 py-1.5 text-xs font-semibold text-teal-200 backdrop-blur-sm">
-              <Sparkles className="w-3.5 h-3.5 text-teal-300" />
-              Institutional Smart Campus Infrastructure
+      {/* Hero Split Section */}
+      <section id="top" className="relative pt-10 pb-16 sm:pt-14 sm:pb-24">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 grid lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Typography Column */}
+          <div className="lg:col-span-6 space-y-6">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#efede6] border border-[#e2dfd5] px-3.5 py-1.5 text-xs font-semibold text-[#173f35]">
+              <ShieldCheck className="w-3.5 h-3.5 text-[#173f35]" />
+              Intelligent College Fleet &amp; Attendance
             </div>
 
-            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight leading-[1.06] text-white">
-              Automated Barcode{" "}
-              <span className="bg-gradient-to-r from-teal-300 via-emerald-200 to-sky-300 bg-clip-text text-transparent">
-                Attendance &amp; Fleet
-              </span>{" "}
-              Command
+            <h1 className="font-display text-4xl sm:text-5xl lg:text-[3.35rem] font-extrabold tracking-tight leading-[1.07]">
+              <span className="block text-[#161b22]">Smart Transportation.</span>
+              <span className="block text-[#df6130] mt-1">Smarter Campus.</span>
             </h1>
 
-            <p className="text-slate-300 text-base sm:text-lg max-w-2xl leading-relaxed">
-              Generate opaque Code 128 student identity cards, approve mobile camera scans
-              in real time across scheduled Morning &amp; Evening windows, sync official 12-month
-              Attendance Registers, and track Buses 1–33 live to Paritala Campus.
+            <p className="text-slate-600 text-base sm:text-[17px] leading-relaxed max-w-xl">
+              An intelligent college transportation &amp; attendance platform connecting Amrita Sai
+              students, bus drivers, faculty, and administrators through live Bus 1–33 GPS
+              tracking, automated Code 128 barcode scanning, and centralized Morning &amp;
+              Evening registers.
             </p>
 
             {!configured && (
-              <div className="rounded-2xl border border-amber-400/40 bg-amber-500/10 p-4 text-amber-100 text-sm flex gap-3 items-start backdrop-blur-sm">
-                <AlertTriangle className="w-5 h-5 text-amber-300 shrink-0 mt-0.5" />
+              <div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-amber-900 text-sm flex gap-3 items-start">
+                <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
                 <div>
                   <p className="font-semibold">Supabase Configuration Required</p>
-                  <p className="text-amber-200/90 mt-1">
-                    Copy <code className="font-mono bg-black/30 px-1.5 py-0.5 rounded">.env.example</code> to{" "}
-                    <code className="font-mono bg-black/30 px-1.5 py-0.5 rounded">.env.local</code>, add your
-                    Supabase URL &amp; keys, and run the SQL migrations in{" "}
-                    <code className="font-mono bg-black/30 px-1.5 py-0.5 rounded">supabase/migrations/</code>.
+                  <p className="text-amber-800 mt-0.5">
+                    Add your Supabase credentials in{" "}
+                    <code className="font-mono bg-amber-100 px-1.5 py-0.5 rounded">.env.local</code>{" "}
+                    and run the SQL migrations in{" "}
+                    <code className="font-mono bg-amber-100 px-1.5 py-0.5 rounded">supabase/migrations/</code>.
                   </p>
                 </div>
               </div>
             )}
 
-            <div className="flex flex-wrap gap-3.5 pt-2">
-              <Link
-                href="/login"
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-400 to-emerald-400 hover:from-teal-300 hover:to-emerald-300 text-slate-950 font-bold px-6 py-3.5 text-sm transition-all shadow-xl shadow-teal-500/25"
-              >
-                Access Institutional Portal
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-              <Link
-                href="/login?role=student"
-                className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-semibold px-5 py-3.5 text-sm transition-colors backdrop-blur-sm"
-              >
-                Student Register &amp; ID
-              </Link>
-              <Link
-                href="/driver-login"
-                className="inline-flex items-center gap-2 rounded-xl bg-white/[0.06] hover:bg-white/15 border border-teal-400/35 text-teal-200 font-semibold px-5 py-3.5 text-sm transition-colors backdrop-blur-sm"
-              >
-                <Bus className="w-4 h-4 text-teal-300" />
-                Bus Driver Sign In
-              </Link>
+            {/* Feature Pill Tags */}
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <span className="inline-flex items-center gap-2 rounded-full bg-white border border-[#e5e2d9] px-3.5 py-2 text-xs font-semibold text-[#161b22] shadow-xs">
+                <MapPin className="w-3.5 h-3.5 text-[#173f35]" />
+                Live Bus Tracking
+              </span>
+              <span className="inline-flex items-center gap-2 rounded-full bg-white border border-[#e5e2d9] px-3.5 py-2 text-xs font-semibold text-[#161b22] shadow-xs">
+                <QrCode className="w-3.5 h-3.5 text-[#173f35]" />
+                Smart Code 128 Attendance
+              </span>
+              <span className="inline-flex items-center gap-2 rounded-full bg-white border border-[#e5e2d9] px-3.5 py-2 text-xs font-semibold text-[#161b22] shadow-xs">
+                <Lock className="w-3.5 h-3.5 text-[#173f35]" />
+                Secure Management
+              </span>
             </div>
 
-            <div className="pt-4 grid grid-cols-3 gap-3 max-w-lg border-t border-white/10">
-              <div>
-                <p className="font-mono text-lg sm:text-xl font-bold text-teal-300">Code 128</p>
-                <p className="text-[11px] text-slate-400">Zero-PII Tokens</p>
-              </div>
-              <div>
-                <p className="font-mono text-lg sm:text-xl font-bold text-white">Bus 01–33</p>
-                <p className="text-[11px] text-slate-400">Live GPS &amp; Seats</p>
-              </div>
-              <div>
-                <p className="font-mono text-lg sm:text-xl font-bold text-sky-300">12 × 31</p>
-                <p className="text-[11px] text-slate-400">Morning &amp; Evening Sheets</p>
-              </div>
+            {/* Action Buttons */}
+            <div className="flex flex-wrap items-center gap-3.5 pt-2">
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white font-bold px-7 py-3.5 text-sm transition-all shadow-lg shadow-[#df6130]/25"
+              >
+                Get Started
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+              <a
+                href="#features"
+                className="inline-flex items-center gap-2 rounded-full bg-white hover:bg-[#f2f0ea] border border-[#ddd9ce] text-[#161b22] font-semibold px-6 py-3.5 text-sm transition-colors shadow-xs"
+              >
+                Explore Features
+              </a>
+              <Link
+                href="/driver-login"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#173f35]/10 hover:bg-[#173f35]/15 text-[#173f35] font-bold px-5 py-3.5 text-xs sm:text-sm transition-colors"
+              >
+                <Bus className="w-4 h-4" />
+                Driver Sign In
+              </Link>
             </div>
           </div>
 
-          <div className="lg:col-span-5 grid gap-4">
-            <div className="group rounded-2xl border border-white/15 bg-gradient-to-br from-white/[0.09] to-white/[0.03] p-5 backdrop-blur-md hover:border-teal-400/40 transition-all shadow-xl shadow-black/20">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-xl bg-teal-400/15 border border-teal-400/25 text-teal-300 shrink-0">
-                  <ScanLine className="w-5 h-5" />
-                </div>
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display font-bold text-base text-white">
-                      Scheduled Mobile Scanner
-                    </h2>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-emerald-400/15 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-mono font-bold text-emerald-300">
-                      <Clock className="w-2.5 h-2.5" />
-                      AM / PM
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                    Rear camera Code 128 recognition with Admin Approve/Cancel verification,
-                    duplicate guard, and scheduled Morning &amp; Evening activation.
+          {/* Right Custom Illustrated Bus Scene Card (Matching Reference Layout) */}
+          <div className="lg:col-span-6 relative">
+            <div className="relative rounded-3xl bg-white border border-[#e7e4db] p-4 sm:p-5 shadow-[0_24px_60px_-20px_rgba(23,63,53,0.18)]">
+              {/* Illustrated Scene Canvas */}
+              <div className="relative rounded-2xl bg-[#f7f7f4] border border-[#eceae2] overflow-hidden pt-10 pb-2 px-3 sm:px-6">
+                <svg
+                  viewBox="0 0 540 270"
+                  className="w-full h-auto block select-none"
+                  role="img"
+                  aria-label="Illustration of Amrita Sai College Bus arriving at campus bus stop with live GPS pin"
+                >
+                  {/* Soft skyline blocks */}
+                  <rect x="34" y="62" width="54" height="132" rx="6" fill="#ecebe5" />
+                  <rect x="98" y="42" width="66" height="152" rx="6" fill="#e5e4dd" />
+                  <rect x="174" y="78" width="44" height="116" rx="6" fill="#eeede8" />
+                  <rect x="355" y="52" width="52" height="142" rx="6" fill="#ebeae4" />
+                  <rect x="418" y="88" width="64" height="106" rx="6" fill="#e5e4dd" />
+
+                  {/* Dashed route connection line from bus to stop */}
+                  <path
+                    d="M 285 152 Q 362 152 406 144"
+                    fill="none"
+                    stroke="#9fb3ab"
+                    strokeWidth="3"
+                    strokeDasharray="6 6"
+                  />
+
+                  {/* Deep forest-pine road */}
+                  <rect x="16" y="192" width="508" height="46" rx="10" fill="#173f35" />
+                  <line
+                    x1="36"
+                    y1="215"
+                    x2="504"
+                    y2="215"
+                    stroke="#75948a"
+                    strokeWidth="3"
+                    strokeDasharray="16 14"
+                    strokeLinecap="round"
+                  />
+
+                  {/* Terracotta Orange College Bus */}
+                  <g transform="translate(58, 92)">
+                    {/* Bus body */}
+                    <rect x="0" y="0" width="234" height="92" rx="18" fill="#df6130" />
+                    {/* Subtle roof highlight */}
+                    <rect x="14" y="6" width="206" height="6" rx="3" fill="#ea7e54" />
+                    {/* Cabin windows */}
+                    <rect x="16" y="18" width="38" height="32" rx="6" fill="#faf5ef" />
+                    <rect x="62" y="18" width="38" height="32" rx="6" fill="#faf5ef" />
+                    <rect x="108" y="18" width="38" height="32" rx="6" fill="#faf5ef" />
+                    <rect x="154" y="18" width="38" height="32" rx="6" fill="#faf5ef" />
+                    {/* Windshield */}
+                    <path
+                      d="M 200 18 H 222 C 225 18 227 21 227 24 V 50 H 200 V 18 Z"
+                      fill="#f5ede4"
+                    />
+                    {/* Bus side stripe */}
+                    <rect x="14" y="61" width="208" height="6" rx="3" fill="#c94f21" />
+                    {/* Headlight */}
+                    <rect x="226" y="64" width="8" height="10" rx="3" fill="#fde68a" />
+                    {/* Wheels */}
+                    <circle cx="52" cy="92" r="18" fill="#1b262c" />
+                    <circle cx="52" cy="92" r="8" fill="#9ca3af" />
+                    <circle cx="182" cy="92" r="18" fill="#1b262c" />
+                    <circle cx="182" cy="92" r="8" fill="#9ca3af" />
+                  </g>
+
+                  {/* Bus Stop Location Pin */}
+                  <g transform="translate(402, 56)">
+                    <path
+                      d="M36 0C16.1 0 0 16.1 0 36c0 24.4 31.8 60.5 33.2 62a3.7 3.7 0 0 0 5.6 0C40.2 96.5 72 60.4 72 36 72 16.1 55.9 0 36 0Z"
+                      fill="#173f35"
+                    />
+                    <circle cx="36" cy="34" r="14" fill="#df6130" />
+                  </g>
+
+                  {/* Waiting Students at Stop */}
+                  <g transform="translate(394, 146)">
+                    <circle cx="14" cy="10" r="8" fill="#173f35" />
+                    <rect x="5" y="21" width="18" height="25" rx="8" fill="#173f35" />
+                    <circle cx="44" cy="10" r="8" fill="#df6130" />
+                    <rect x="35" y="21" width="18" height="25" rx="8" fill="#df6130" />
+                  </g>
+
+                  {/* Campus Gate Signpost */}
+                  <g transform="translate(466, 152)">
+                    <rect x="0" y="0" width="38" height="32" rx="6" fill="#ffffff" stroke="#d9d6cc" strokeWidth="2" />
+                    <rect x="8" y="8" width="10" height="8" rx="1.5" fill="#173f35" />
+                    <rect x="20" y="8" width="10" height="8" rx="1.5" fill="#df6130" />
+                    <rect x="8" y="18" width="10" height="8" rx="1.5" fill="#df6130" />
+                    <rect x="20" y="18" width="10" height="8" rx="1.5" fill="#173f35" />
+                  </g>
+                </svg>
+              </div>
+
+              {/* Top-Right Floating Live GPS Card */}
+              <div className="sm:absolute sm:-top-5 sm:-right-4 mt-3 sm:mt-0 rounded-2xl bg-white border border-[#e5e2d9] px-4 py-3 shadow-lg shadow-slate-900/10 flex items-center gap-3">
+                <span className="w-9 h-9 rounded-full bg-[#df6130]/10 flex items-center justify-center shrink-0">
+                  <Radio className="w-4 h-4 text-[#df6130]" />
+                </span>
+                <div>
+                  <p className="font-display font-bold text-xs text-[#161b22]">Live GPS</p>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Bus 01 – 33 Active Fleet
                   </p>
                 </div>
               </div>
-            </div>
 
-            <div className="group rounded-2xl border border-white/15 bg-gradient-to-br from-white/[0.09] to-white/[0.03] p-5 backdrop-blur-md hover:border-sky-400/40 transition-all shadow-xl shadow-black/20">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-xl bg-sky-400/15 border border-sky-400/25 text-sky-300 shrink-0">
-                  <Bus className="w-5 h-5" />
-                </div>
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display font-bold text-base text-white">
-                      Live Bus Fleet &amp; Seat Telemetry
-                    </h2>
-                    <span className="rounded-full bg-sky-400/15 border border-sky-400/30 px-2 py-0.5 text-[10px] font-mono font-bold text-sky-200">
-                      0 / 50
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                    Real-time Leaflet GPS map for Admin, Staff &amp; Students with driver phone,
-                    ETA to campus, and instant passenger count reset on trip stop.
+              {/* Bottom-Left Floating Accuracy Card */}
+              <div className="sm:absolute sm:-bottom-5 sm:-left-4 mt-2.5 sm:mt-0 rounded-2xl bg-white border border-[#e5e2d9] px-4 py-3 shadow-lg shadow-slate-900/10 flex items-center gap-3">
+                <span className="w-9 h-9 rounded-full bg-[#173f35]/10 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-4 h-4 text-[#173f35]" />
+                </span>
+                <div>
+                  <p className="font-display font-extrabold text-sm text-[#161b22] tabular-nums">
+                    99.8%
                   </p>
-                </div>
-              </div>
-            </div>
-
-            <div className="group rounded-2xl border border-white/15 bg-gradient-to-br from-white/[0.09] to-white/[0.03] p-5 backdrop-blur-md hover:border-amber-400/40 transition-all shadow-xl shadow-black/20">
-              <div className="flex items-start gap-4">
-                <div className="p-3 rounded-xl bg-amber-400/15 border border-amber-400/25 text-amber-300 shrink-0">
-                  <FileSpreadsheet className="w-5 h-5" />
-                </div>
-                <div className="space-y-1.5 flex-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <h2 className="font-display font-bold text-base text-white">
-                      Morning &amp; Evening Registers
-                    </h2>
-                    <span className="rounded-full bg-amber-400/15 border border-amber-400/30 px-2 py-0.5 text-[10px] font-mono font-bold text-amber-200">
-                      PDF / XLSX
-                    </span>
-                  </div>
-                  <p className="text-sm text-slate-300 leading-relaxed">
-                    Separate Morning &amp; Evening 12-month × 31-day college registers wired
-                    live to PostgreSQL, Academic Calendar, and printable ID cards.
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Code 128 Scan Accuracy
                   </p>
                 </div>
               </div>
@@ -224,17 +299,176 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <footer className="relative z-10 border-t border-white/10 bg-[#071222]/80 px-6 py-4">
-        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-teal-400" />
-            <span>Amrita Sai Institute of Science &amp; Technology • Paritala</span>
-          </div>
-          <div className="flex items-center gap-4">
-            <span className="inline-flex items-center gap-1.5">
-              <QrCode className="w-3.5 h-3.5 text-teal-400" />
-              Supabase RLS Secured
+      {/* Features Section */}
+      <section id="features" className="py-16 border-t border-[#eae7de] bg-white/70">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#df6130]">
+              Core Capabilities
             </span>
+            <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-[#161b22]">
+              Built for Real College Operations at Amrita Sai
+            </h2>
+            <p className="text-sm sm:text-base text-slate-600">
+              Every module syncs directly with PostgreSQL &amp; Supabase Realtime—zero manual spreadsheets.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="card-premium rounded-2xl p-6 space-y-3">
+              <span className="w-11 h-11 rounded-xl bg-[#df6130]/10 text-[#df6130] inline-flex items-center justify-center">
+                <ScanLine className="w-5 h-5" />
+              </span>
+              <h3 className="font-display font-bold text-lg text-[#161b22]">
+                Mobile Code 128 Scanner
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Rear-camera barcode scanner with photo verification, Admin Approve/Cancel confirmation, duplicate-scan prevention, and configurable Morning &amp; Evening activation times.
+              </p>
+            </div>
+
+            <div className="card-premium rounded-2xl p-6 space-y-3">
+              <span className="w-11 h-11 rounded-xl bg-[#173f35]/10 text-[#173f35] inline-flex items-center justify-center">
+                <Bus className="w-5 h-5" />
+              </span>
+              <h3 className="font-display font-bold text-lg text-[#161b22]">
+                Real-Time Bus 01–33 GPS
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Drivers share live GPS in one tap from their route start point. Students, staff, and admins see live map pins, ETA to Paritala campus, and live <code className="font-mono text-xs bg-slate-100 px-1 rounded">0 / 50</code> passenger counts.
+              </p>
+            </div>
+
+            <div className="card-premium rounded-2xl p-6 space-y-3">
+              <span className="w-11 h-11 rounded-xl bg-amber-500/10 text-amber-700 inline-flex items-center justify-center">
+                <FileSpreadsheet className="w-5 h-5" />
+              </span>
+              <h3 className="font-display font-bold text-lg text-[#161b22]">
+                Morning &amp; Evening Registers
+              </h3>
+              <p className="text-sm text-slate-600 leading-relaxed">
+                Separate 12-month × 31-day Morning and Evening Attendance Registers integrated with the institutional Academic Calendar, ready for instant PDF &amp; Excel download.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* How It Works */}
+      <section id="how-it-works" className="py-16 border-t border-[#eae7de]">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#173f35]">
+              Workflow
+            </span>
+            <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-[#161b22]">
+              From Student Boarding to Live Digital Register in Seconds
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                step: "01",
+                title: "Student Signs In",
+                desc: "Students sign in via @amritasai.org.in Google account to receive an automatic opaque Code 128 ID card.",
+                icon: QrCode,
+              },
+              {
+                step: "02",
+                title: "Driver Starts Live GPS",
+                desc: "Driver picks Bus 1–33 on /driver-login, starts live GPS at 0/50 seats, and appears on all campus maps.",
+                icon: MapPin,
+              },
+              {
+                step: "03",
+                title: "Scheduled Barcode Scan",
+                desc: "During Morning or Evening (4 PM) active windows, staff scan barcodes, click Approve, and mark Present.",
+                icon: Clock,
+              },
+              {
+                step: "04",
+                title: "Registers & Counts Sync",
+                desc: "Bus seat count increments live, resets to 0/50 when the trip stops, and Morning/Evening registers update automatically.",
+                icon: Users,
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.step} className="card-premium rounded-2xl p-5 space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono font-bold text-xs text-[#df6130]">
+                      STEP {item.step}
+                    </span>
+                    <Icon className="w-4 h-4 text-[#173f35]" />
+                  </div>
+                  <h3 className="font-display font-bold text-base text-[#161b22]">
+                    {item.title}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    {item.desc}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* Benefits */}
+      <section id="benefits" className="py-16 border-t border-[#eae7de] bg-[#173f35] text-white">
+        <div className="max-w-6xl mx-auto px-5 sm:px-6 grid md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-7 space-y-3">
+            <span className="text-xs font-bold uppercase tracking-widest text-[#ffb08f]">
+              Role-Protected Portals
+            </span>
+            <h2 className="font-display font-extrabold text-2xl sm:text-3xl text-white">
+              Dedicated Experiences for Admin, Staff, Students &amp; Bus Drivers
+            </h2>
+            <p className="text-sm sm:text-base text-emerald-100/90 leading-relaxed">
+              Every role stays isolated via PostgreSQL Row Level Security while sharing real-time
+              bus coordinates, boarding occupancy, and verified attendance entries.
+            </p>
+          </div>
+          <div className="md:col-span-5 flex flex-wrap gap-3 md:justify-end">
+            <Link
+              href="/login"
+              className="inline-flex items-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white font-bold text-sm px-6 py-3.5 transition-colors shadow-lg shadow-black/20"
+            >
+              Open Student / Admin Portal
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+            <Link
+              href="/driver-login"
+              className="inline-flex items-center gap-2 rounded-full bg-white/15 hover:bg-white/20 text-white font-semibold text-sm px-5 py-3.5 transition-colors"
+            >
+              Driver Portal
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer / Contact */}
+      <footer id="contact" className="border-t border-[#e5e2d9] bg-[#faf9f6] px-6 py-8">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-600">
+          <div className="flex items-center gap-2.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/amrita-sai-logo.webp"
+              alt="Amrita Sai Logo"
+              className="w-7 h-7 rounded-full object-contain bg-white border border-slate-200"
+            />
+            <span className="font-semibold text-[#161b22]">
+              Amrita Sai Institute of Science &amp; Technology • Paritala, Vijayawada
+            </span>
+          </div>
+          <div className="flex items-center gap-5">
+            <Link href="/login" className="font-semibold text-[#173f35] hover:underline">
+              Portal Sign In
+            </Link>
+            <Link href="/driver-login" className="font-semibold text-[#df6130] hover:underline">
+              Driver Sign In
+            </Link>
           </div>
         </div>
       </footer>

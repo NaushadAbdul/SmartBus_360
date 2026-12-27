@@ -91,22 +91,22 @@ export default async function StaffDashboardPage() {
         {(profile.role === "ADMIN" || perms?.can_scan) && (
           <Link
             href="/staff/scan-attendance"
-            className="bg-[#13294b] hover:bg-[#1e3a5f] text-white rounded-2xl p-6 flex items-center justify-between transition-colors shadow-sm"
+            className="bg-[#173f35] hover:bg-[#12332b] text-white rounded-2xl p-6 flex items-center justify-between transition-colors shadow-md shadow-[#173f35]/15"
           >
             <div>
               <h2 className="font-display font-bold text-lg">Open Barcode Scanner</h2>
-              <p className="text-xs text-slate-300 mt-1">
+              <p className="text-xs text-emerald-100/80 mt-1">
                 Scan student Code 128 barcodes with your mobile camera
               </p>
             </div>
-            <ScanLine className="w-8 h-8 text-teal-300" />
+            <ScanLine className="w-8 h-8 text-[#ffb08f]" />
           </Link>
         )}
 
         {(profile.role === "ADMIN" || perms?.can_view_attendance) && (
           <Link
             href="/staff/attendance"
-            className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-center justify-between transition-colors shadow-xs"
+            className="card-premium hover:bg-[#f9f8f4] rounded-2xl p-6 flex items-center justify-between transition-colors"
           >
             <div>
               <h2 className="font-display font-bold text-lg text-slate-900">
@@ -116,13 +116,13 @@ export default async function StaffDashboardPage() {
                 Inspect daily attendance logs and search students
               </p>
             </div>
-            <ClipboardCheck className="w-8 h-8 text-teal-700" />
+            <ClipboardCheck className="w-8 h-8 text-[#173f35]" />
           </Link>
         )}
 
         <Link
           href="/staff/live-buses"
-          className="bg-white hover:bg-slate-50 border border-slate-200 rounded-2xl p-6 flex items-center justify-between transition-colors shadow-xs"
+          className="card-premium hover:bg-[#f9f8f4] rounded-2xl p-6 flex items-center justify-between transition-colors"
         >
           <div>
             <h2 className="font-display font-bold text-lg text-slate-900">
@@ -132,7 +132,7 @@ export default async function StaffDashboardPage() {
               Track every campus bus route, GPS coordinates, ETA, and passenger counts
             </p>
           </div>
-          <Bus className="w-8 h-8 text-teal-700" />
+          <Bus className="w-8 h-8 text-[#df6130]" />
         </Link>
       </div>
 

@@ -277,9 +277,9 @@ export function AdminDashboardBusesCard({
 
           <Link
             href={manageHref}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white px-4 py-2 text-xs font-semibold"
+            className="inline-flex items-center gap-1.5 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white px-4 py-2 text-xs font-bold shadow-sm shadow-[#df6130]/20"
           >
-            {manageLabel} <ArrowRight className="w-3.5 h-3.5 text-teal-300" />
+            {manageLabel} <ArrowRight className="w-3.5 h-3.5 text-white" />
           </Link>
         </div>
       </div>

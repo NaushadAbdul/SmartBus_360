@@ -174,17 +174,17 @@ export function AdminDashboardClient({
 
           <Link
             href="/admin/students/add"
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 font-semibold text-sm px-4 py-2.5 transition-colors"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#ddd9ce] bg-white hover:bg-[#f2f0ea] text-[#161b22] font-semibold text-sm px-4 py-2.5 transition-colors shadow-2xs"
           >
-            <UserPlus className="w-4 h-4 text-teal-700" />
+            <UserPlus className="w-4 h-4 text-[#173f35]" />
             Register Student
           </Link>
 
           <Link
             href="/admin/scan-attendance"
-            className="inline-flex items-center gap-2 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white font-semibold text-sm px-4 py-2.5 transition-colors shadow-sm"
+            className="inline-flex items-center gap-2 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white font-bold text-sm px-5 py-2.5 transition-colors shadow-md shadow-[#df6130]/20"
           >
-            <ScanLine className="w-4 h-4 text-teal-300" />
+            <ScanLine className="w-4 h-4 text-white" />
             Open Scanner
           </Link>
         </div>
@@ -420,14 +420,14 @@ export function AdminDashboardClient({
               <div
                 className={`absolute inset-x-0 top-0 h-1 ${
                   idx === 0
-                    ? "bg-[#13294b]"
+                    ? "bg-[#173f35]"
                     : idx === 1
-                      ? "bg-teal-500"
+                      ? "bg-emerald-600"
                       : idx === 2
-                        ? "bg-emerald-500"
+                        ? "bg-teal-500"
                         : idx === 3
-                          ? "bg-rose-500"
-                          : "bg-sky-500"
+                          ? "bg-[#df6130]"
+                          : "bg-amber-500"
                 }`}
               />
               <div className="flex items-center justify-between">

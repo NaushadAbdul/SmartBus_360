@@ -68,7 +68,7 @@ export default async function StudentDashboardPage() {
       {/* Identity & Personal Barcode Header */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 card-premium rounded-2xl p-6 relative overflow-hidden flex flex-col sm:flex-row items-start sm:items-center gap-5">
-          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#13294b] via-teal-500 to-emerald-400" />
+          <div className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#173f35] via-[#2b6b5a] to-[#df6130]" />
           <div className="w-24 h-28 rounded-2xl border-2 border-slate-200/80 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center shadow-xs">
             {student.photo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
@@ -103,16 +103,16 @@ export default async function StudentDashboardPage() {
             <div className="pt-2 flex flex-wrap gap-2">
               <Link
                 href="/student/attendance/register"
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white px-3.5 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#df6130] hover:bg-[#c95122] text-white px-4 py-2 text-xs font-bold shadow-sm shadow-[#df6130]/20"
               >
-                <Table2 className="w-3.5 h-3.5 text-teal-300" />
+                <Table2 className="w-3.5 h-3.5 text-white" />
                 Open Attendance Register
               </Link>
               <Link
                 href="/student/my-barcode"
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 px-3.5 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#ddd9ce] bg-white hover:bg-[#f2f0ea] text-[#161b22] px-4 py-2 text-xs font-semibold"
               >
-                <QrCode className="w-3.5 h-3.5 text-teal-700" />
+                <QrCode className="w-3.5 h-3.5 text-[#173f35]" />
                 Download ID Card
               </Link>
             </div>
