@@ -1,9 +1,9 @@
 export const COLLEGE_CAMPUS = {
   name: "Amrita Sai Institute of Science and Technology",
   place: "Gani Atukuru Road, Bathinapadu, Paritala, Vijayawada, AP 521180",
-  lat: 16.641044,
-  lng: 80.4019,
-  googleMapsUrl: "https://maps.app.goo.gl/twESB7VF28iD3jLQ6",
+  lat: 16.6414364,
+  lng: 80.4012812,
+  googleMapsUrl: "https://maps.app.goo.gl/8AtebPnSWBiopRYd6",
 } as const;
 
 export const ROSTER_BUS_ORIGIN_COORDS: Readonly<
@@ -52,13 +52,16 @@ export function buildCollegeDirectionsUrl(
   originLat?: number | null,
   originLng?: number | null
 ): string {
+  const destination = encodeURIComponent(
+    "Amrita Sai Institute of Science and Technology, Bathinapadu, Paritala, Vijayawada, Andhra Pradesh 521180"
+  );
   if (
     typeof originLat === "number" &&
     typeof originLng === "number" &&
     Number.isFinite(originLat) &&
     Number.isFinite(originLng)
   ) {
-    return `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${COLLEGE_CAMPUS.lat},${COLLEGE_CAMPUS.lng}&travelmode=driving`;
+    return `https://www.google.com/maps/dir/?api=1&origin=${originLat},${originLng}&destination=${destination}&travelmode=driving`;
   }
   return COLLEGE_CAMPUS.googleMapsUrl;
 }
