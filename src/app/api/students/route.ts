@@ -9,6 +9,8 @@ import { executeIdempotent } from "@/lib/resilience/idempotency";
 import { enqueueBackgroundJob } from "@/lib/resilience/job-queue";
 import { cacheInvalidatePrefix } from "@/lib/cache/redis";
 import { supabaseBreaker } from "@/lib/resilience/circuit-breaker";
+import { normalizeRegNo } from "@/lib/auth/transport-roster";
+import { getBusRouteForCode } from "@/lib/utils/geo";
 
 export async function GET(request: NextRequest) {
   return tracedApiHandler("api.students.get", request, async () => {
@@ -217,27 +219,52 @@ export async function POST(request: Request) {
           }
         }
 
-        const { data: student, error: stuErr } = await admin
+        const busNumber = payload.bus_number ?? null;
+        const busRoute =
+          busNumber !== null
+            ? payload.bus_route?.trim() || getBusRouteForCode(busNumber)
+            : null;
+        const busStop =
+          busNumber !== null ? payload.bus_stop?.trim() || null : null;
+
+        const baseStudentInsert = {
+          user_id: userId,
+          student_id: payload.student_id,
+          full_name: payload.full_name,
+          roll_number: payload.roll_number,
+          email: payload.email,
+          phone: payload.phone,
+          photo_url: payload.photo_url || null,
+          department_id: payload.department_id,
+          academic_year_id: payload.academic_year_id,
+          year: payload.year,
+          semester: payload.semester,
+          section: payload.section,
+          date_of_birth: payload.date_of_birth || null,
+          admission_year: payload.admission_year,
+          status: payload.status,
+        };
+
+        let { data: student, error: stuErr } = await admin
           .from("students")
           .insert({
-            user_id: userId,
-            student_id: payload.student_id,
-            full_name: payload.full_name,
-            roll_number: payload.roll_number,
-            email: payload.email,
-            phone: payload.phone,
-            photo_url: payload.photo_url || null,
-            department_id: payload.department_id,
-            academic_year_id: payload.academic_year_id,
-            year: payload.year,
-            semester: payload.semester,
-            section: payload.section,
-            date_of_birth: payload.date_of_birth || null,
-            admission_year: payload.admission_year,
-            status: payload.status,
+            ...baseStudentInsert,
+            ...(busNumber !== null
+              ? { bus_number: busNumber, bus_route: busRoute, bus_stop: busStop }
+              : {}),
           })
           .select("*")
           .single();
+
+        if (stuErr && /column .* does not exist/i.test(stuErr.message || "")) {
+          const fallbackRes = await admin
+            .from("students")
+            .insert(baseStudentInsert)
+            .select("*")
+            .single();
+          student = fallbackRes.data;
+          stuErr = fallbackRes.error;
+        }
 
         if (stuErr || !student) {
           if (userId) {
@@ -247,6 +274,30 @@ export async function POST(request: Request) {
             status: 500,
             body: { error: stuErr?.message || "Failed to create student record" },
           };
+        }
+
+        if (busNumber !== null) {
+          const normReg = normalizeRegNo(payload.roll_number || payload.student_id);
+          const regNo = (payload.roll_number || payload.student_id)
+            .trim()
+            .toUpperCase();
+          if (normReg) {
+            await admin
+              .from("transport_roster")
+              .upsert(
+                {
+                  reg_no: regNo,
+                  norm_reg: normReg,
+                  full_name: payload.full_name.trim(),
+                  bus_number: busNumber,
+                  route_name: busRoute,
+                  stop_name: busStop,
+                  is_active: payload.status === "ACTIVE",
+                },
+                { onConflict: "norm_reg" }
+              )
+              .then(() => null);
+          }
         }
 
         let barcodeRecord = null;

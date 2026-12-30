@@ -442,3 +442,26 @@ test("PageTransition does not key or wrap App Router children in framer-motion",
   assert.ok(!pageTransitionSrc.includes("key={pathname}"));
   assert.ok(pageTransitionSrc.includes("page-enter"));
 });
+
+test("Add Student supports assigning bus number and syncs to transport_roster", () => {
+  const schemaSrc = fs.readFileSync(
+    path.resolve("src/lib/validators/schemas.ts"),
+    "utf8"
+  );
+  assert.ok(schemaSrc.includes("bus_number:"));
+  assert.ok(schemaSrc.includes("bus_stop:"));
+
+  const formSrc = fs.readFileSync(
+    path.resolve("src/components/admin/StudentRegistrationForm.tsx"),
+    "utf8"
+  );
+  assert.ok(formSrc.includes("ROSTER_BUS_ROUTES"));
+  assert.ok(formSrc.includes("College Bus Number"));
+
+  const apiSrc = fs.readFileSync(
+    path.resolve("src/app/api/students/route.ts"),
+    "utf8"
+  );
+  assert.ok(apiSrc.includes('from("transport_roster")'));
+  assert.ok(apiSrc.includes("bus_number: busNumber"));
+});

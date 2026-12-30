@@ -11,12 +11,14 @@ import {
   QrCode,
   ArrowLeft,
   User,
+  Bus,
 } from "lucide-react";
 import {
   isInstitutionalStudentEmail,
   STUDENT_ALLOWED_DOMAIN,
 } from "@/lib/validators/schemas";
 import { convertImageFileToWebp } from "@/lib/utils/image-webp";
+import { getBusRouteForCode, ROSTER_BUS_ROUTES } from "@/lib/utils/geo";
 import type { AcademicYear, Department } from "@/types/database";
 
 interface Props {
@@ -43,10 +45,20 @@ export function StudentRegistrationForm({ departments, academicYears }: Props) {
     date_of_birth: "",
     admission_year: new Date().getFullYear(),
     status: "ACTIVE" as const,
+    bus_number: "" as string | number,
+    bus_route: "",
+    bus_stop: "",
     photo_url: "",
     portal_password: "",
     send_verification_email: false,
   });
+
+  const officialBusNumbers = Object.keys(ROSTER_BUS_ROUTES)
+    .map(Number)
+    .sort((a, b) => a - b);
+  const otherBusNumbers = Array.from({ length: 33 }, (_, i) => i + 1).filter(
+    (n) => !(n in ROSTER_BUS_ROUTES)
+  );
 
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -385,6 +397,67 @@ export function StudentRegistrationForm({ departments, academicYears }: Props) {
               <option value="ACTIVE">ACTIVE</option>
               <option value="INACTIVE">INACTIVE</option>
             </select>
+          </div>
+
+          <div>
+            <label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              <Bus className="w-3.5 h-3.5 text-teal-700" />
+              College Bus Number
+            </label>
+            <select
+              value={form.bus_number}
+              onChange={(e) => {
+                const raw = e.target.value;
+                if (!raw) {
+                  setForm({
+                    ...form,
+                    bus_number: "",
+                    bus_route: "",
+                  });
+                  return;
+                }
+                const num = Number(raw);
+                setForm({
+                  ...form,
+                  bus_number: num,
+                  bus_route: getBusRouteForCode(num),
+                });
+              }}
+              aria-label="College Bus Number"
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500"
+            >
+              <option value="">Not Assigned (Select Bus)</option>
+              <optgroup label="Active College Buses">
+                {officialBusNumbers.map((num) => (
+                  <option key={num} value={num}>
+                    {ROSTER_BUS_ROUTES[num]}
+                  </option>
+                ))}
+              </optgroup>
+              {otherBusNumbers.length > 0 && (
+                <optgroup label="Additional Bus Numbers (1–33)">
+                  {otherBusNumbers.map((num) => (
+                    <option key={num} value={num}>
+                      Bus {num} — College Route
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Boarding Stop (Optional)
+            </label>
+            <input
+              type="text"
+              value={form.bus_stop}
+              onChange={(e) => setForm({ ...form, bus_stop: e.target.value })}
+              placeholder="e.g., KESARAPALLI or SWATHI CENTER"
+              disabled={!form.bus_number}
+              className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm disabled:bg-slate-50 disabled:text-slate-400 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            />
           </div>
 
           <div className="sm:col-span-2 space-y-2">

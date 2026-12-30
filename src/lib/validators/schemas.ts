@@ -43,6 +43,12 @@ export const studentCreateSchema = z.object({
   date_of_birth: z.string().optional().nullable(),
   admission_year: z.coerce.number().int().min(2000).max(2100),
   status: z.enum(["ACTIVE", "INACTIVE", "GRADUATED", "SUSPENDED"]).default("ACTIVE"),
+  bus_number: z.preprocess(
+    (v) => (v === "" || v === null || v === undefined ? null : v),
+    z.coerce.number().int().min(1).max(33).nullable().optional()
+  ),
+  bus_route: z.string().trim().max(160).optional().nullable().or(z.literal("")),
+  bus_stop: z.string().trim().max(120).optional().nullable().or(z.literal("")),
   photo_url: z.string().url().optional().nullable().or(z.literal("")),
   portal_password: z.string().min(6, "Portal password must be at least 6 characters").optional().or(z.literal("")),
   send_verification_email: z.boolean().optional().default(false),
