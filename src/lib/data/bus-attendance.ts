@@ -70,39 +70,61 @@ export interface BusAttendanceSheetData {
 
 export async function loadRosterEntries(busNumber?: number): Promise<TransportRosterEntry[]> {
   const admin = createSupabaseAdminClient();
+  const PAGE_SIZE = 1000;
+  const collected: {
+    reg_no: string;
+    norm_reg: string;
+    full_name: string;
+    bus_number: number | null;
+    route_name: string | null;
+    stop_name: string | null;
+  }[] = [];
+  let queryFailed = false;
 
-  let query = admin
-    .from("transport_roster")
-    .select("reg_no, norm_reg, full_name, bus_number, route_name, stop_name, is_active")
-    .eq("is_active", true)
-    .order("reg_no", { ascending: true });
+  for (let from = 0; ; from += PAGE_SIZE) {
+    let query = admin
+      .from("transport_roster")
+      .select("reg_no, norm_reg, full_name, bus_number, route_name, stop_name, is_active")
+      .eq("is_active", true)
+      .order("reg_no", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
 
-  if (busNumber !== undefined) {
-    query = query.eq("bus_number", busNumber);
+    if (busNumber !== undefined) {
+      query = query.eq("bus_number", busNumber);
+    }
+
+    const { data, error } = await query;
+    if (error) {
+      queryFailed = true;
+      break;
+    }
+    if (data && data.length > 0) {
+      collected.push(...data);
+    }
+    if (!data || data.length < PAGE_SIZE) {
+      break;
+    }
   }
 
-  const { data, error } = await query;
-
-  if (!error && data) {
-    // Check if the table is populated when fetching a specific bus that might be empty
-    if (data.length > 0 || busNumber === undefined) {
-      if (data.length > 0) {
-        return data.map((r) => ({
-          regNo: r.reg_no,
-          normReg: r.norm_reg,
-          fullName: r.full_name,
-          busNumber: r.bus_number,
-          routeName: r.route_name,
-          stopName: r.stop_name,
-        }));
-      }
+  if (!queryFailed) {
+    if (collected.length > 0) {
+      return collected.map((r) => ({
+        regNo: r.reg_no,
+        normReg: r.norm_reg,
+        fullName: r.full_name,
+        busNumber: r.bus_number,
+        routeName: r.route_name,
+        stopName: r.stop_name,
+      }));
     }
-    const { count } = await admin
-      .from("transport_roster")
-      .select("id", { count: "exact", head: true })
-      .limit(1);
-    if (count && count > 0) {
-      return [];
+    if (busNumber !== undefined) {
+      const { count } = await admin
+        .from("transport_roster")
+        .select("id", { count: "exact", head: true })
+        .limit(1);
+      if (count && count > 0) {
+        return [];
+      }
     }
   }
 

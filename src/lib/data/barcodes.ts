@@ -92,13 +92,38 @@ export async function enrichBarcodesWithBusInfo(
   records: RawBarcodeRecord[]
 ): Promise<EnrichedBarcodeItem[]> {
   const rosterByNorm = new Map<string, TransportRosterEntry>();
+  const PAGE_SIZE = 1000;
+  let dbRoster: {
+    reg_no: string;
+    norm_reg: string;
+    full_name: string;
+    bus_number: number | null;
+    route_name: string | null;
+    stop_name: string | null;
+  }[] = [];
+  let rosterErr = false;
 
-  const { data: dbRoster, error: rosterErr } = await admin
-    .from("transport_roster")
-    .select("reg_no, norm_reg, full_name, bus_number, route_name, stop_name")
-    .eq("is_active", true);
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await admin
+      .from("transport_roster")
+      .select("reg_no, norm_reg, full_name, bus_number, route_name, stop_name")
+      .eq("is_active", true)
+      .order("reg_no", { ascending: true })
+      .range(from, from + PAGE_SIZE - 1);
 
-  if (!rosterErr && dbRoster && dbRoster.length > 0) {
+    if (error) {
+      rosterErr = true;
+      break;
+    }
+    if (data && data.length > 0) {
+      dbRoster = dbRoster.concat(data);
+    }
+    if (!data || data.length < PAGE_SIZE) {
+      break;
+    }
+  }
+
+  if (!rosterErr && dbRoster.length > 0) {
     for (const r of dbRoster) {
       if (r.norm_reg) {
         rosterByNorm.set(r.norm_reg, {

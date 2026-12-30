@@ -419,3 +419,16 @@ test("GoogleBusMap replaces Leaflet and OpenStreetMap across all bus views", () 
   assert.ok(googleMapSrc.includes("Bathinapadu, Paritala, Andhra Pradesh 521180"));
   assert.ok(!googleMapSrc.includes("openstreetmap"));
 });
+
+test("Transport roster loaders paginate beyond Supabase 1000-row cap", () => {
+  const busAttSrc = fs.readFileSync(
+    path.resolve("src/lib/data/bus-attendance.ts"),
+    "utf8"
+  );
+  const barcodesSrc = fs.readFileSync(
+    path.resolve("src/lib/data/barcodes.ts"),
+    "utf8"
+  );
+  assert.ok(busAttSrc.includes(".range(from, from + PAGE_SIZE - 1)"));
+  assert.ok(barcodesSrc.includes(".range(from, from + PAGE_SIZE - 1)"));
+});

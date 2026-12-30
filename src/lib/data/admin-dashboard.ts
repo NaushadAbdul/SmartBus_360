@@ -80,7 +80,7 @@ export async function getAdminDashboardMetrics(
   busNumberFilter?: number | null
 ): Promise<AdminDashboardMetrics> {
   const todayDate = getISTDateString();
-  const cacheKey = `cache:admin-dashboard:${todayDate}:bus-${busNumberFilter ?? "ALL"}`;
+  const cacheKey = `cache:admin-dashboard:v2:${todayDate}:bus-${busNumberFilter ?? "ALL"}`;
 
   return cacheThrough(cacheKey, 25, async () => {
     const admin = createSupabaseAdminClient();
@@ -343,12 +343,6 @@ export async function getAdminDashboardMetrics(
       for (const bucket of busBuckets.values()) {
         for (const k of bucket.registeredKeys) uniqueRegistered.add(k);
         for (const k of bucket.activeKeys) uniqueActive.add(k);
-      }
-      // Also include any active manually-added DB students not tied to a bus yet
-      for (const st of allStudents) {
-        const stableKey = `db:${st.id}`;
-        uniqueRegistered.add(stableKey);
-        if (st.status === "ACTIVE") uniqueActive.add(stableKey);
       }
       totalStudents = uniqueRegistered.size;
       activeStudents = Math.max(uniqueActive.size, globalPresentStudentIds.size);
