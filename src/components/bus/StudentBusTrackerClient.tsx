@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
+import { GoogleBusMap } from "@/components/bus/GoogleBusMap";
 import {
   buildCollegeDirectionsUrl,
   calculateDistanceKm,
@@ -584,7 +584,7 @@ export function StudentBusTrackerClient({
               )}
             </div>
 
-            <LeafletBusMap
+            <GoogleBusMap
               buses={filteredBuses}
               selectedBusId={selectedBus?.id}
               studentLocation={studentLocation}

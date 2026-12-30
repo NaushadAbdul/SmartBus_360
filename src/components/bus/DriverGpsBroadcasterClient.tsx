@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
+import { GoogleBusMap } from "@/components/bus/GoogleBusMap";
 import {
   buildCollegeDirectionsUrl,
   CAMPUS_BUS_CORRIDORS,
@@ -632,7 +632,7 @@ export function DriverGpsBroadcasterClient({
               Bus &rarr; College in Google Maps
             </a>
           </div>
-          <LeafletBusMap
+          <GoogleBusMap
             buses={buses}
             selectedBusId={activeBus?.id}
             previewOrigin={previewOrigin}

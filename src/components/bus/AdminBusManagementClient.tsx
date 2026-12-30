@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
+import { GoogleBusMap } from "@/components/bus/GoogleBusMap";
 import { CAMPUS_BUS_CORRIDORS, COLLEGE_CAMPUS } from "@/lib/utils/geo";
 import {
   Bus,
@@ -464,7 +464,7 @@ export function AdminBusManagementClient({
             </button>
           </div>
         </div>
-        <LeafletBusMap
+        <GoogleBusMap
           buses={buses}
           selectedBusId={selectedBusId}
           focusSelected={false}

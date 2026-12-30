@@ -406,3 +406,15 @@ test("Admin Dashboard shows Bus-wise Attendance and Admin panel removes barcode 
   assert.ok(!adminDashClientSrc.includes("Department-wise Attendance"));
   assert.ok(!adminDashClientSrc.includes("/admin/scan-attendance"));
 });
+
+test("GoogleBusMap replaces Leaflet and OpenStreetMap across all bus views", () => {
+  assert.ok(!fs.existsSync(path.resolve("src/components/bus/LeafletBusMap.tsx")));
+  assert.ok(fs.existsSync(path.resolve("src/components/bus/GoogleBusMap.tsx")));
+  const googleMapSrc = fs.readFileSync(
+    path.resolve("src/components/bus/GoogleBusMap.tsx"),
+    "utf8"
+  );
+  assert.ok(googleMapSrc.includes("maps.google.com/maps"));
+  assert.ok(googleMapSrc.includes("maps.googleapis.com/maps/api/js"));
+  assert.ok(!googleMapSrc.includes("openstreetmap"));
+});

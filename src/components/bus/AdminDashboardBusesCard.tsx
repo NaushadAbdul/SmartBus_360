@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
+import { GoogleBusMap } from "@/components/bus/GoogleBusMap";
 import {
   calculateDistanceKm,
   COLLEGE_CAMPUS,
@@ -298,7 +298,7 @@ export function AdminDashboardBusesCard({
           {/* Interactive Live Map */}
           <div className="xl:col-span-7 space-y-2.5">
             <div className="rounded-2xl overflow-hidden border border-slate-200">
-              <LeafletBusMap
+              <GoogleBusMap
                 buses={sortedBuses.length > 0 ? sortedBuses : buses}
                 selectedBusId={selectedBus?.id ?? null}
                 focusSelected={true}
