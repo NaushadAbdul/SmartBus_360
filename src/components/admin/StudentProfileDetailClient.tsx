@@ -8,7 +8,6 @@ import {
   Mail,
   Phone,
   RefreshCw,
-  Table2,
   User,
   Edit3,
   Save,
@@ -140,13 +139,6 @@ export function StudentProfileDetailClient({
         </div>
 
         <div className="flex flex-wrap gap-2.5">
-          <Link
-            href={`/admin/attendance/register?studentId=${student.id}`}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-800"
-          >
-            <Table2 className="w-4 h-4 text-teal-700" />
-            View Attendance Register
-          </Link>
           <button
             type="button"
             disabled={unlockingDevice}
