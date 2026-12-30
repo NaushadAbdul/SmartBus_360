@@ -683,6 +683,9 @@ function GoogleMapsEmbedCanvas({
   }, [previewOrigin, selectedBus]);
 
   const mapTypeParam = satellite ? "k" : "m";
+  const collegeDestinationQuery = encodeURIComponent(
+    `${COLLEGE_CAMPUS.name}, Bathinapadu, Paritala, Andhra Pradesh 521180`
+  );
 
   const embedUrl = useMemo(() => {
     if (activeOrigin) {
@@ -693,11 +696,11 @@ function GoogleMapsEmbedCanvas({
         COLLEGE_CAMPUS.lng
       );
       if (distKm >= 0.08) {
-        return `https://maps.google.com/maps?saddr=${activeOrigin.lat},${activeOrigin.lng}&daddr=${COLLEGE_CAMPUS.lat},${COLLEGE_CAMPUS.lng}&t=${mapTypeParam}&ie=UTF8&output=embed`;
+        return `https://maps.google.com/maps?saddr=${activeOrigin.lat},${activeOrigin.lng}&daddr=${collegeDestinationQuery}&t=${mapTypeParam}&ie=UTF8&output=embed`;
       }
     }
-    return `https://maps.google.com/maps?q=${COLLEGE_CAMPUS.lat},${COLLEGE_CAMPUS.lng}&t=${mapTypeParam}&z=15&ie=UTF8&output=embed`;
-  }, [activeOrigin, mapTypeParam]);
+    return `https://maps.google.com/maps?q=${collegeDestinationQuery}&t=${mapTypeParam}&z=16&ie=UTF8&output=embed`;
+  }, [activeOrigin, collegeDestinationQuery, mapTypeParam]);
 
   const externalGoogleUrl = useMemo(
     () =>

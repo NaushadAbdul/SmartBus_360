@@ -416,5 +416,6 @@ test("GoogleBusMap replaces Leaflet and OpenStreetMap across all bus views", () 
   );
   assert.ok(googleMapSrc.includes("maps.google.com/maps"));
   assert.ok(googleMapSrc.includes("maps.googleapis.com/maps/api/js"));
+  assert.ok(googleMapSrc.includes("Bathinapadu, Paritala, Andhra Pradesh 521180"));
   assert.ok(!googleMapSrc.includes("openstreetmap"));
 });
