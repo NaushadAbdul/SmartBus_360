@@ -375,3 +375,34 @@ test("Admin barcodes are enriched and organized into individual bus files", () =
   assert.ok(barcodeClientSrc.includes("downloadBusCsvFile"));
   assert.ok(barcodeClientSrc.includes("Individual Bus Files"));
 });
+
+test("Admin Dashboard shows Bus-wise Attendance and Admin panel removes barcode scanner", () => {
+  const adminLayoutSrc = fs.readFileSync(
+    path.resolve("src/app/admin/layout.tsx"),
+    "utf8"
+  );
+  assert.ok(!adminLayoutSrc.includes("/admin/scan-attendance"));
+  assert.ok(!adminLayoutSrc.includes("Scan Attendance"));
+
+  const adminScanPageSrc = fs.readFileSync(
+    path.resolve("src/app/admin/scan-attendance/page.tsx"),
+    "utf8"
+  );
+  assert.ok(adminScanPageSrc.includes('redirect("/admin/bus-attendance")'));
+  assert.ok(!adminScanPageSrc.includes("MobileBarcodeScanner"));
+
+  const adminDashDataSrc = fs.readFileSync(
+    path.resolve("src/lib/data/admin-dashboard.ts"),
+    "utf8"
+  );
+  assert.ok(adminDashDataSrc.includes("BusAttendanceMetric"));
+  assert.ok(adminDashDataSrc.includes("loadRosterEntries"));
+
+  const adminDashClientSrc = fs.readFileSync(
+    path.resolve("src/components/admin/AdminDashboardClient.tsx"),
+    "utf8"
+  );
+  assert.ok(adminDashClientSrc.includes("Bus-wise Attendance"));
+  assert.ok(!adminDashClientSrc.includes("Department-wise Attendance"));
+  assert.ok(!adminDashClientSrc.includes("/admin/scan-attendance"));
+});

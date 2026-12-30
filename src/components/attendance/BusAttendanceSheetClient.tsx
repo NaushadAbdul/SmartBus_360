@@ -33,13 +33,13 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 interface Props {
   initialBuses: BusDirectorySummary[];
   initialSheet: BusAttendanceSheetData;
-  scannerHref?: string;
+  scannerHref?: string | null;
 }
 
 export function BusAttendanceSheetClient({
   initialBuses,
   initialSheet,
-  scannerHref = "/admin/scan-attendance",
+  scannerHref,
 }: Props) {
   const [buses, setBuses] = useState<BusDirectorySummary[]>(initialBuses);
   const [sheet, setSheet] = useState<BusAttendanceSheetData>(initialSheet);
@@ -322,13 +322,15 @@ export function BusAttendanceSheetClient({
           </p>
         </div>
 
-        <Link
-          href={scannerHref}
-          className="btn-terracotta group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold self-start md:self-auto"
-        >
-          <ScanLine className="w-4 h-4 text-white" />
-          <span>Open Bus Scanner</span>
-        </Link>
+        {scannerHref ? (
+          <Link
+            href={scannerHref}
+            className="btn-terracotta group inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-bold self-start md:self-auto"
+          >
+            <ScanLine className="w-4 h-4 text-white" />
+            <span>Open Bus Scanner</span>
+          </Link>
+        ) : null}
       </div>
 
       {/* Bus Selector Strip (All Bus Numbers with Student Counts) */}

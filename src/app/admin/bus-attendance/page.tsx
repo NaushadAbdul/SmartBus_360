@@ -20,7 +20,6 @@ export default async function AdminBusAttendancePage() {
     <BusAttendanceSheetClient
       initialBuses={buses}
       initialSheet={sheet}
-      scannerHref="/admin/scan-attendance"
     />
   );
 }

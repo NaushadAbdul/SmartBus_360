@@ -1,27 +1,7 @@
-import { getActiveSessions } from "@/lib/data/catalog";
-import { getBusFleet } from "@/lib/data/buses";
-import { getCollegeSettings } from "@/lib/data/settings";
-import { evaluateBarcodeWindowStatus } from "@/lib/utils/barcode-schedule";
-import { getISTDateString } from "@/lib/utils/ist-date";
-import { MobileBarcodeScanner } from "@/components/scanner/MobileBarcodeScanner";
+import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
-export default async function AdminScanAttendancePage() {
-  const [sessions, fleet, settings] = await Promise.all([
-    getActiveSessions(),
-    getBusFleet({ includeInactive: false, includeDeviceKey: false }),
-    getCollegeSettings(),
-  ]);
-
-  const barcodeStatus = evaluateBarcodeWindowStatus(settings);
-
-  return (
-    <MobileBarcodeScanner
-      sessions={sessions}
-      todayIST={getISTDateString()}
-      buses={fleet.buses}
-      initialBarcodeStatus={barcodeStatus}
-    />
-  );
+export default function AdminScanAttendancePage() {
+  redirect("/admin/bus-attendance");
 }

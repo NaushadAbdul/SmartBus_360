@@ -8,9 +8,8 @@ import {
   UserCheck,
   UserX,
   Percent,
-  ScanLine,
+  Bus,
   UserPlus,
-  Building2,
   TrendingUp,
   Clock,
   CheckCircle2,
@@ -40,7 +39,7 @@ export function AdminDashboardClient({
   busSchemaReady = false,
   initialBuses = [],
 }: Props) {
-  const [selectedDept, setSelectedDept] = useState<string>("ALL");
+  const [selectedBus, setSelectedBus] = useState<string>("ALL");
 
   // Barcode activation schedule & status controls
   const [scheduleEnabled, setScheduleEnabled] = useState<boolean>(
@@ -123,18 +122,18 @@ export function AdminDashboardClient({
     }
   }
 
-  const activeDeptObj =
-    selectedDept === "ALL"
+  const activeBusObj =
+    selectedBus === "ALL"
       ? null
-      : initialMetrics.departments.find((d) => d.id === selectedDept) ?? null;
+      : initialMetrics.buses.find((b) => String(b.busNumber) === selectedBus) ?? null;
 
-  const kpiTotal = activeDeptObj ? activeDeptObj.totalStudents : initialMetrics.totalStudents;
-  const kpiActive = activeDeptObj ? activeDeptObj.activeStudents : initialMetrics.activeStudents;
-  const kpiPresent = activeDeptObj ? activeDeptObj.todayPresent : initialMetrics.todayPresent;
-  const kpiAbsent = activeDeptObj
-    ? Math.max(0, activeDeptObj.activeStudents - activeDeptObj.todayPresent)
+  const kpiTotal = activeBusObj ? activeBusObj.totalStudents : initialMetrics.totalStudents;
+  const kpiActive = activeBusObj ? activeBusObj.activeStudents : initialMetrics.activeStudents;
+  const kpiPresent = activeBusObj ? activeBusObj.todayPresent : initialMetrics.todayPresent;
+  const kpiAbsent = activeBusObj
+    ? activeBusObj.todayAbsent
     : initialMetrics.todayAbsent;
-  const kpiPct = activeDeptObj ? activeDeptObj.attendancePct : initialMetrics.todayPercentage;
+  const kpiPct = activeBusObj ? activeBusObj.attendancePct : initialMetrics.todayPercentage;
 
   const maxTrendCount = Math.max(
     1,
@@ -159,15 +158,15 @@ export function AdminDashboardClient({
 
         <div className="flex flex-wrap items-center gap-3">
           <select
-            value={selectedDept}
-            onChange={(e) => setSelectedDept(e.target.value)}
-            aria-label="Filter dashboard by department"
-            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500"
+            value={selectedBus}
+            onChange={(e) => setSelectedBus(e.target.value)}
+            aria-label="Filter dashboard by bus"
+            className="rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500 max-w-xs"
           >
-            <option value="ALL">All Departments</option>
-            {initialMetrics.departments.map((d) => (
-              <option key={d.id} value={d.id}>
-                {d.code} — {d.name}
+            <option value="ALL">All Buses ({initialMetrics.buses.length})</option>
+            {initialMetrics.buses.map((b) => (
+              <option key={b.busNumber} value={String(b.busNumber)}>
+                {b.routeName}
               </option>
             ))}
           </select>
@@ -181,11 +180,11 @@ export function AdminDashboardClient({
           </Link>
 
           <Link
-            href="/admin/scan-attendance"
+            href="/admin/bus-attendance"
             className="btn-terracotta group inline-flex items-center gap-2 min-h-[42px] rounded-full font-bold text-sm px-5 py-2.5"
           >
-            <ScanLine className="w-4 h-4 text-white transition-transform duration-200 group-hover:scale-110" />
-            <span>Open Scanner</span>
+            <Bus className="w-4 h-4 text-white transition-transform duration-200 group-hover:scale-110" />
+            <span>Bus Attendance Sheet</span>
           </Link>
         </div>
       </div>
@@ -375,21 +374,25 @@ export function AdminDashboardClient({
           {
             label: "Registered Students",
             value: kpiTotal,
-            sub: `${kpiActive} Active`,
+            sub: activeBusObj
+              ? `${activeBusObj.busLabel} bus roster`
+              : `${kpiActive} Active across ${initialMetrics.buses.length} buses`,
             icon: Users,
             tone: "bg-slate-900 text-white",
           },
           {
             label: "Active Enrollment",
             value: kpiActive,
-            sub: "Eligible for scanning",
+            sub: activeBusObj
+              ? `${activeBusObj.routeName}`
+              : "Eligible bus transport roster",
             icon: UserCheck,
             tone: "bg-teal-50 text-teal-700 border-teal-200",
           },
           {
             label: "Present Today",
             value: kpiPresent,
-            sub: "Verified barcode / manual",
+            sub: "Verified staff bus scans / manual",
             icon: CheckCircle2,
             tone: "bg-emerald-50 text-emerald-700 border-emerald-200",
           },
@@ -403,7 +406,7 @@ export function AdminDashboardClient({
           {
             label: "Today's Attendance",
             value: `${kpiPct}%`,
-            sub: "Live completion rate",
+            sub: "Live bus attendance rate",
             icon: Percent,
             tone: "bg-sky-50 text-sky-700 border-sky-200",
           },
@@ -449,44 +452,86 @@ export function AdminDashboardClient({
         })}
       </div>
 
-      {/* Department Breakdown & Monthly Trends */}
+      {/* Bus-wise Attendance Breakdown & Monthly Trends */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <div className="lg:col-span-5 card-premium rounded-2xl p-6">
+        <div className="lg:col-span-5 card-premium rounded-2xl p-6 flex flex-col">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Building2 className="w-4 h-4 text-teal-700" />
+              <Bus className="w-4 h-4 text-[#df6130]" />
               <h2 className="font-display font-bold text-base text-slate-900">
-                Department-wise Attendance
+                Bus-wise Attendance
               </h2>
             </div>
-            <span className="text-xs text-slate-500">Today</span>
+            <div className="flex items-center gap-2">
+              {selectedBus !== "ALL" && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedBus("ALL")}
+                  className="text-[11px] font-semibold text-[#df6130] hover:underline cursor-pointer"
+                >
+                  Reset Filter
+                </button>
+              )}
+              <Link
+                href="/admin/bus-attendance"
+                className="text-xs font-semibold text-teal-700 hover:underline"
+              >
+                Staff Sheets
+              </Link>
+            </div>
           </div>
 
-          <div className="space-y-3.5">
-            {initialMetrics.departments.length === 0 ? (
-              <p className="text-sm text-slate-500">No departments found.</p>
+          <div className="space-y-3 max-h-[340px] overflow-y-auto pr-1.5">
+            {initialMetrics.buses.length === 0 ? (
+              <p className="text-sm text-slate-500">No buses found.</p>
             ) : (
-              initialMetrics.departments.map((dept) => (
-                <div key={dept.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between text-sm">
-                    <div>
-                      <span className="font-semibold text-slate-800">{dept.code}</span>
-                      <span className="text-slate-500 text-xs ml-2">
-                        ({dept.todayPresent}/{dept.activeStudents} active)
-                      </span>
+              initialMetrics.buses.map((bus) => {
+                const isSelected = selectedBus === String(bus.busNumber);
+                const shortRoute = bus.routeName.replace(/^Bus\s+\d+\s*[—-]\s*/i, "");
+                return (
+                  <button
+                    key={bus.busNumber}
+                    type="button"
+                    onClick={() =>
+                      setSelectedBus(isSelected ? "ALL" : String(bus.busNumber))
+                    }
+                    className={`w-full text-left space-y-1.5 rounded-xl p-2 -mx-2 transition-colors cursor-pointer ${
+                      isSelected
+                        ? "bg-teal-50/80 ring-1 ring-teal-300"
+                        : "hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2 text-sm">
+                      <div className="min-w-0">
+                        <span className="font-semibold text-slate-900">
+                          {bus.busLabel}
+                        </span>
+                        <span className="text-slate-500 text-xs ml-1.5 truncate">
+                          • {shortRoute}
+                        </span>
+                      </div>
+                      <div className="shrink-0 flex items-center gap-2">
+                        <span className="text-slate-500 text-xs tabular-nums">
+                          ({bus.todayPresent}/{bus.activeStudents})
+                        </span>
+                        <span className="font-mono font-bold text-slate-900 tabular-nums w-11 text-right">
+                          {bus.attendancePct}%
+                        </span>
+                      </div>
                     </div>
-                    <span className="font-mono font-bold text-slate-900">
-                      {dept.attendancePct}%
-                    </span>
-                  </div>
-                  <div className="h-2.5 rounded-full bg-slate-100 overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-gradient-to-r from-[#13294b] to-teal-500 transition-all"
-                      style={{ width: `${Math.min(100, dept.attendancePct)}%` }}
-                    />
-                  </div>
-                </div>
-              ))
+                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div
+                        className={`h-full rounded-full transition-all ${
+                          isSelected
+                            ? "bg-gradient-to-r from-[#df6130] to-amber-500"
+                            : "bg-gradient-to-r from-[#173f35] to-teal-500"
+                        }`}
+                        style={{ width: `${Math.min(100, bus.attendancePct)}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })
             )}
           </div>
         </div>
@@ -552,8 +597,8 @@ export function AdminDashboardClient({
             <h2 className="font-display font-bold text-base text-slate-900">
               Recent Barcode Scans
             </h2>
-            <Link href="/admin/scan-attendance" className="text-xs font-semibold text-teal-700 hover:underline">
-              Scanner
+            <Link href="/admin/bus-attendance" className="text-xs font-semibold text-teal-700 hover:underline">
+              Bus Sheets
             </Link>
           </div>
           <div className="space-y-2.5">

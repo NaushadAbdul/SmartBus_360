@@ -85,7 +85,7 @@ interface Props {
   departments: Department[];
   sessions: AttendanceSession[];
   canCorrect: boolean;
-  scannerHref?: string;
+  scannerHref?: string | null;
 }
 
 export function AttendanceManagementClient({
@@ -97,7 +97,7 @@ export function AttendanceManagementClient({
   departments,
   sessions,
   canCorrect,
-  scannerHref = "/admin/scan-attendance",
+  scannerHref,
 }: Props) {
   const [date, setDate] = useState(initialDate);
   const [records, setRecords] = useState<AttendanceRow[]>(initialRecords);
@@ -325,13 +325,15 @@ export function AttendanceManagementClient({
             <FileText className="w-3.5 h-3.5 text-rose-700" />
             PDF
           </button>
-          <Link
-            href={scannerHref}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white px-4 py-2 text-xs font-semibold"
-          >
-            <ScanLine className="w-3.5 h-3.5 text-teal-300" />
-            Scan Barcode
-          </Link>
+          {scannerHref ? (
+            <Link
+              href={scannerHref}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white px-4 py-2 text-xs font-semibold"
+            >
+              <ScanLine className="w-3.5 h-3.5 text-teal-300" />
+              Scan Barcode
+            </Link>
+          ) : null}
         </div>
       </div>
 

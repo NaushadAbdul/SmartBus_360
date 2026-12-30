@@ -68,7 +68,7 @@ export interface BusAttendanceSheetData {
   };
 }
 
-async function loadRosterEntries(busNumber?: number): Promise<TransportRosterEntry[]> {
+export async function loadRosterEntries(busNumber?: number): Promise<TransportRosterEntry[]> {
   const admin = createSupabaseAdminClient();
 
   let query = admin
