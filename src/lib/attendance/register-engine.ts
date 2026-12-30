@@ -70,6 +70,8 @@ export function computeCollegeAttendanceRegister(params: {
   >[];
   weeklyHolidays: number[];
   sessionIdFilter?: string | null;
+  activeScanDates?: Set<string> | string[];
+  todaySlotClosed?: boolean;
 }): CollegeAttendanceRegisterData {
   const {
     calendarYear,
@@ -78,9 +80,15 @@ export function computeCollegeAttendanceRegister(params: {
     calendarDays,
     weeklyHolidays,
     sessionIdFilter,
+    activeScanDates,
+    todaySlotClosed = false,
   } = params;
 
   const todayIST = getISTDateString();
+  const activeScanDatesSet =
+    activeScanDates instanceof Set
+      ? activeScanDates
+      : new Set(activeScanDates ?? []);
 
   // Group attendance records by date
   const attendanceByDate = new Map<string, { hasPresent: boolean; hasAbsent: boolean }>();
@@ -164,7 +172,12 @@ export function computeCollegeAttendanceRegister(params: {
         continue;
       }
 
-      if (att?.hasAbsent || (cal?.is_finalized && !HOLIDAY_TYPES.has(cal.day_type))) {
+      if (
+        att?.hasAbsent ||
+        (cal?.is_finalized && !HOLIDAY_TYPES.has(cal.day_type)) ||
+        (dateStr < todayIST && activeScanDatesSet.has(dateStr)) ||
+        (dateStr === todayIST && todaySlotClosed)
+      ) {
         totalA += 1;
         days.push({ day, dateStr, state: "A" });
         continue;

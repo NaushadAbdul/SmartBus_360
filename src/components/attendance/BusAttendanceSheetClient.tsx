@@ -192,11 +192,15 @@ export function BusAttendanceSheetClient({
         r.stopName || "—",
         r.phone || "—",
         r.morningStatus === "PRESENT"
-          ? `PRESENT (${r.morningMarkedAt || ""})`
-          : r.morningStatus,
+          ? `P (${r.morningMarkedAt || ""})`
+          : r.morningStatus === "ABSENT"
+            ? "A (Absent)"
+            : "Pending",
         r.eveningStatus === "PRESENT"
-          ? `PRESENT (${r.eveningMarkedAt || ""})`
-          : r.eveningStatus,
+          ? `P (${r.eveningMarkedAt || ""})`
+          : r.eveningStatus === "ABSENT"
+            ? "A (Absent)"
+            : "Pending",
         boardingLabel,
       ]);
 
@@ -275,8 +279,16 @@ export function BusAttendanceSheetClient({
         : "Unlinked",
       r.stopName || "—",
       r.phone || "—",
-      r.morningStatus === "PRESENT" ? `P (${r.morningMarkedAt || ""})` : r.morningStatus,
-      r.eveningStatus === "PRESENT" ? `P (${r.eveningMarkedAt || ""})` : r.eveningStatus,
+      r.morningStatus === "PRESENT"
+        ? `P (${r.morningMarkedAt || ""})`
+        : r.morningStatus === "ABSENT"
+          ? "A"
+          : "Pending",
+      r.eveningStatus === "PRESENT"
+        ? `P (${r.eveningMarkedAt || ""})`
+        : r.eveningStatus === "ABSENT"
+          ? "A"
+          : "Pending",
       r.boardedSelectedBus
         ? `Bus ${sheet.busNumber}`
         : r.isRosteredOnBus
@@ -457,7 +469,7 @@ export function BusAttendanceSheetClient({
             className="rounded-xl border border-[#dcd8ce] bg-white px-3 py-2 text-xs font-semibold text-[#161b22]"
           >
             <option value="ALL">All Students ({sheet.rows.length})</option>
-            <option value="PRESENT">Present Only ({activeStats.present})</option>
+            <option value="PRESENT">Present — P ({activeStats.present})</option>
             <option value="PENDING">Absent / Pending ({activeStats.remaining})</option>
           </select>
         </div>
@@ -518,7 +530,8 @@ export function BusAttendanceSheetClient({
               </span>
             </div>
             <h2 className="font-display font-extrabold text-xl sm:text-2xl">
-              Bus {sheet.busNumber} — {sheet.routeName}
+              Bus {sheet.busNumber} —{" "}
+              {sheet.routeName.replace(/^Bus\s+\d+\s*[—-]\s*/i, "")}
             </h2>
             <p className="text-xs text-emerald-100/85 flex flex-wrap items-center gap-3">
               {sheet.driverPhone && (
@@ -658,7 +671,7 @@ export function BusAttendanceSheetClient({
                           ) : row.morningStatus === "ABSENT" ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-800 px-2.5 py-0.5 text-[11px] font-bold">
                               <XCircle className="w-3 h-3" />
-                              ABSENT
+                              A • Absent
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-500 px-2.5 py-0.5 text-[11px] font-semibold">
@@ -679,7 +692,7 @@ export function BusAttendanceSheetClient({
                           ) : row.eveningStatus === "ABSENT" ? (
                             <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-800 px-2.5 py-0.5 text-[11px] font-bold">
                               <XCircle className="w-3 h-3" />
-                              ABSENT
+                              A • Absent
                             </span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 text-slate-500 px-2.5 py-0.5 text-[11px] font-semibold">

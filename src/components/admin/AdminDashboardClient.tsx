@@ -178,14 +178,6 @@ export function AdminDashboardClient({
             <UserPlus className="w-4 h-4 text-[#173f35] transition-transform duration-200 group-hover:scale-110" />
             <span>Register Student</span>
           </Link>
-
-          <Link
-            href="/admin/bus-attendance"
-            className="btn-terracotta group inline-flex items-center gap-2 min-h-[42px] rounded-full font-bold text-sm px-5 py-2.5"
-          >
-            <Bus className="w-4 h-4 text-white transition-transform duration-200 group-hover:scale-110" />
-            <span>Bus Attendance Sheet</span>
-          </Link>
         </div>
       </div>
 

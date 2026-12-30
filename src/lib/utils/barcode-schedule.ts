@@ -1,4 +1,5 @@
 import type { CollegeSettings } from "@/types/database";
+import { getISTDateString } from "@/lib/utils/ist-date";
 
 export interface BarcodeWindowStatus {
   isActive: boolean;
@@ -186,5 +187,106 @@ export function evaluateBarcodeWindowStatus(
     morningEnd,
     eveningStart,
     eveningEnd,
+  };
+}
+
+export interface SessionSlotState {
+  morningActive: boolean;
+  morningEnded: boolean;
+  eveningActive: boolean;
+  eveningEnded: boolean;
+}
+
+/**
+ * Evaluates whether Morning and Evening attendance windows are currently active
+ * or have already closed for a given IST date so unscanned students become A (Absent).
+ */
+export function evaluateSessionSlotClosedState(
+  settings: Partial<CollegeSettings> | null | undefined,
+  dateIST: string,
+  options?: {
+    hasMorningScans?: boolean;
+    hasEveningScans?: boolean;
+    now?: Date;
+  }
+): SessionSlotState {
+  const now = options?.now ?? new Date();
+  const todayIST = getISTDateString(now);
+
+  if (dateIST > todayIST) {
+    return {
+      morningActive: false,
+      morningEnded: false,
+      eveningActive: false,
+      eveningEnded: false,
+    };
+  }
+
+  if (dateIST < todayIST) {
+    return {
+      morningActive: false,
+      morningEnded: Boolean(options?.hasMorningScans),
+      eveningActive: false,
+      eveningEnded: Boolean(options?.hasEveningScans),
+    };
+  }
+
+  const windowStatus = evaluateBarcodeWindowStatus(settings, now);
+  const nowMins = toMinutes(windowStatus.currentTimeIST);
+  const morningEndMins = toMinutes(windowStatus.morningEnd);
+  const eveningEndMins = toMinutes(windowStatus.eveningEnd);
+
+  const inMorning = isWithinRange(
+    nowMins,
+    windowStatus.morningStart,
+    windowStatus.morningEnd
+  );
+  const inEvening = isWithinRange(
+    nowMins,
+    windowStatus.eveningStart,
+    windowStatus.eveningEnd
+  );
+
+  const morningOverrideOpen =
+    settings?.barcode_force_active === true &&
+    windowStatus.matchedSessionCode === "MORNING";
+  const eveningOverrideOpen =
+    settings?.barcode_force_active === true &&
+    windowStatus.matchedSessionCode === "EVENING";
+
+  const morningActive =
+    morningOverrideOpen ||
+    (settings?.barcode_force_active !== false &&
+      (settings?.barcode_schedule_enabled === false
+        ? nowMins < 12 * 60
+        : inMorning));
+
+  const eveningActive =
+    eveningOverrideOpen ||
+    (settings?.barcode_force_active !== false &&
+      (settings?.barcode_schedule_enabled === false
+        ? nowMins >= 12 * 60
+        : inEvening));
+
+  const morningPausedWithScans =
+    settings?.barcode_force_active === false && Boolean(options?.hasMorningScans);
+  const eveningPausedWithScans =
+    settings?.barcode_force_active === false && Boolean(options?.hasEveningScans);
+
+  const morningEnded =
+    !morningActive &&
+    (morningPausedWithScans ||
+      (Boolean(options?.hasMorningScans) && nowMins > morningEndMins));
+
+  const eveningEnded =
+    !eveningActive &&
+    (eveningPausedWithScans ||
+      (Boolean(options?.hasEveningScans) && nowMins > eveningEndMins));
+
+  return {
+    morningActive,
+    morningEnded,
+    eveningActive,
+    eveningEnded,
   };
 }

@@ -5,7 +5,13 @@ import {
   normalizeRegNo,
   type TransportRosterEntry,
 } from "@/lib/auth/transport-roster";
-import { getISTDateString, getISTTimeString } from "@/lib/utils/ist-date";
+import {
+  getDayOfWeekFromDateStr,
+  getISTDateString,
+  getISTTimeString,
+} from "@/lib/utils/ist-date";
+import { getCollegeSettings } from "@/lib/data/settings";
+import { evaluateSessionSlotClosedState } from "@/lib/utils/barcode-schedule";
 import type { AttendanceSession, BusTripStatus } from "@/types/database";
 
 export interface BusDirectorySummary {
@@ -61,8 +67,12 @@ export interface BusAttendanceSheetData {
     totalEnrolled: number;
     boardedGuestCount: number;
     morningPresent: number;
+    morningAbsent: number;
     eveningPresent: number;
+    eveningAbsent: number;
     presentToday: number;
+    absentToday: number;
+    pendingToday: number;
     absentOrPending: number;
     attendancePct: number;
   };
@@ -235,39 +245,85 @@ export async function getIndividualBusAttendanceSheet(params: {
   const busNumber = params.busNumber;
   const busLabel = `BUS-${String(busNumber).padStart(2, "0")}`;
 
-  const [rosterForBus, { data: dbBuses }, { data: sessionRows }, { data: dbStudents }] =
-    await Promise.all([
-      loadRosterEntries(busNumber),
-      admin
-        .from("buses")
-        .select("id, bus_number, bus_code, route_name, driver_name, driver_phone, capacity, trip_status")
-        .eq("is_active", true)
-        .then((res) =>
-          res.error && /column .* does not exist/i.test(res.error.message || "")
-            ? admin
-                .from("buses")
-                .select("id, bus_number, route_name, driver_name, driver_phone, trip_status")
-                .eq("is_active", true)
-            : res
-        ),
-      admin.from("attendance_sessions").select("*").eq("is_active", true).order("sort_order"),
-      admin
-        .from("students")
-        .select(
-          "id, student_id, full_name, roll_number, email, phone, photo_url, year, semester, section, bus_number, bus_route, bus_stop, department:departments(code, name)"
-        )
-        .eq("status", "ACTIVE")
-        .then((res) =>
-          res.error && /column .* does not exist/i.test(res.error.message || "")
-            ? admin
-                .from("students")
-                .select(
-                  "id, student_id, full_name, roll_number, email, phone, photo_url, year, semester, section, department:departments(code, name)"
-                )
-                .eq("status", "ACTIVE")
-            : res
-        ),
-    ]);
+  const [
+    rosterForBus,
+    { data: dbBuses },
+    { data: sessionRows },
+    collegeSettings,
+    { data: calDay },
+    { data: campusDateScans },
+  ] = await Promise.all([
+    loadRosterEntries(busNumber),
+    admin
+      .from("buses")
+      .select(
+        "id, bus_number, bus_code, route_name, driver_name, driver_phone, capacity, trip_status"
+      )
+      .eq("is_active", true)
+      .then((res) =>
+        res.error && /column .* does not exist/i.test(res.error.message || "")
+          ? admin
+              .from("buses")
+              .select("id, bus_number, route_name, driver_name, driver_phone, trip_status")
+              .eq("is_active", true)
+          : res
+      ),
+    admin.from("attendance_sessions").select("*").eq("is_active", true).order("sort_order"),
+    getCollegeSettings(),
+    admin
+      .from("academic_calendar")
+      .select("day_type, is_finalized")
+      .eq("calendar_date", dateIST)
+      .maybeSingle(),
+    admin
+      .from("attendance")
+      .select("session_id, status")
+      .eq("attendance_date", dateIST)
+      .eq("status", "PRESENT")
+      .range(0, 1999),
+  ]);
+
+  // Paginate active DB students so >1,000 students load completely
+  type DbStudentRow = {
+    id: string;
+    student_id: string;
+    full_name: string;
+    roll_number: string;
+    email: string;
+    phone: string;
+    photo_url: string | null;
+    year: number;
+    semester: number;
+    section: string;
+    bus_number?: number | null;
+    bus_route?: string | null;
+    bus_stop?: string | null;
+    department: { code: string; name: string } | null;
+  };
+  const dbStudents: DbStudentRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const res = await admin
+      .from("students")
+      .select(
+        "id, student_id, full_name, roll_number, email, phone, photo_url, year, semester, section, bus_number, bus_route, bus_stop, department:departments(code, name)"
+      )
+      .eq("status", "ACTIVE")
+      .range(from, from + 999)
+      .then((r) =>
+        r.error && /column .* does not exist/i.test(r.error.message || "")
+          ? admin
+              .from("students")
+              .select(
+                "id, student_id, full_name, roll_number, email, phone, photo_url, year, semester, section, department:departments(code, name)"
+              )
+              .eq("status", "ACTIVE")
+              .range(from, from + 999)
+          : r
+      );
+    const batch = (res.data ?? []) as unknown as DbStudentRow[];
+    if (batch.length > 0) dbStudents.push(...batch);
+    if (batch.length < 1000) break;
+  }
 
   const typedBuses = (dbBuses ?? []) as {
     id: string;
@@ -450,9 +506,43 @@ export async function getIndividualBusAttendanceSheet(params: {
     }
   }
 
+  const holidayTypes = new Set([
+    "WEEKLY_HOLIDAY",
+    "PUBLIC_HOLIDAY",
+    "COLLEGE_HOLIDAY",
+  ]);
+  const weeklyHolidays = collegeSettings?.weekly_holidays ?? [0];
+  const isHolidayDate = calDay
+    ? holidayTypes.has(calDay.day_type)
+    : weeklyHolidays.includes(getDayOfWeekFromDateStr(dateIST));
+
+  let hasMorningCampusScans = false;
+  let hasEveningCampusScans = false;
+  for (const sc of campusDateScans ?? []) {
+    if (eveningSessionIds.has(sc.session_id)) {
+      hasEveningCampusScans = true;
+    } else if (morningSessionIds.has(sc.session_id)) {
+      hasMorningCampusScans = true;
+    }
+  }
+
+  const slotState = evaluateSessionSlotClosedState(collegeSettings, dateIST, {
+    hasMorningScans: hasMorningCampusScans,
+    hasEveningScans: hasEveningCampusScans,
+  });
+
+  const autoMarkMorningAbsent =
+    (!isHolidayDate && slotState.morningEnded) || Boolean(calDay?.is_finalized && !isHolidayDate);
+  const autoMarkEveningAbsent =
+    (!isHolidayDate && slotState.eveningEnded) || Boolean(calDay?.is_finalized && !isHolidayDate);
+
   let morningPresent = 0;
+  let morningAbsent = 0;
   let eveningPresent = 0;
+  let eveningAbsent = 0;
   let presentToday = 0;
+  let absentToday = 0;
+  let pendingToday = 0;
   let boardedGuestCount = 0;
 
   const rows: BusAttendanceSheetRow[] = finalEntries.map((item, idx) => {
@@ -483,6 +573,13 @@ export async function getIndividualBusAttendanceSheet(params: {
       }
     }
 
+    if (morningStatus === "PENDING" && autoMarkMorningAbsent) {
+      morningStatus = "ABSENT";
+    }
+    if (eveningStatus === "PENDING" && autoMarkEveningAbsent) {
+      eveningStatus = "ABSENT";
+    }
+
     const overallStatus: "PRESENT" | "ABSENT" | "PENDING" =
       morningStatus === "PRESENT" || eveningStatus === "PRESENT"
         ? "PRESENT"
@@ -491,8 +588,14 @@ export async function getIndividualBusAttendanceSheet(params: {
           : "PENDING";
 
     if (morningStatus === "PRESENT") morningPresent += 1;
+    else if (morningStatus === "ABSENT") morningAbsent += 1;
     if (eveningStatus === "PRESENT") eveningPresent += 1;
+    else if (eveningStatus === "ABSENT") eveningAbsent += 1;
+
     if (overallStatus === "PRESENT") presentToday += 1;
+    else if (overallStatus === "ABSENT") absentToday += 1;
+    else pendingToday += 1;
+
     if (!item.isRostered) boardedGuestCount += 1;
 
     return {
@@ -545,8 +648,12 @@ export async function getIndividualBusAttendanceSheet(params: {
       totalEnrolled: totalRostered,
       boardedGuestCount,
       morningPresent,
+      morningAbsent,
       eveningPresent,
+      eveningAbsent,
       presentToday,
+      absentToday,
+      pendingToday,
       absentOrPending,
       attendancePct,
     },

@@ -16,6 +16,9 @@ import {
   CalendarCheck,
   ArrowRight,
   Bus,
+  Clock,
+  Sun,
+  Sunset,
 } from "lucide-react";
 
 export const dynamic = "force-dynamic";
@@ -41,7 +44,17 @@ export default async function StudentDashboardPage() {
     );
   }
 
-  const { student, activeBarcode, register, collegeSettings } = ctx;
+  const {
+    student,
+    activeBarcode,
+    register,
+    collegeSettings,
+    todayIST,
+    todayMorningStatus,
+    todayMorningMarkedAt,
+    todayEveningStatus,
+    todayEveningMarkedAt,
+  } = ctx;
   const needsProfileCompletion = student.phone === "Not provided";
   const barcodeStatus = evaluateBarcodeWindowStatus(collegeSettings);
   const rosterFallback = lookupStaticTransportStudentByEmail(student.email);
@@ -167,6 +180,64 @@ export default async function StudentDashboardPage() {
           ) : (
             <p className="text-xs text-rose-600 mt-4">No active barcode assigned.</p>
           )}
+        </div>
+      </div>
+
+      {/* Today's Live Bus Attendance Status (Morning & Evening Slots) */}
+      <div className="card-premium rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Today&apos;s Bus Scan Status ({todayIST})
+          </p>
+          <p className="text-sm font-semibold text-slate-800 mt-0.5">
+            Automatically marked <span className="text-emerald-700 font-bold">P</span> when
+            scanned by staff, or <span className="text-rose-700 font-bold">A</span> if missed
+            after the time slot ends.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+            <Sun className="w-3.5 h-3.5 text-amber-500" />
+            <span className="font-semibold text-slate-700">Morning:</span>
+            {todayMorningStatus === "PRESENT" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-bold">
+                <CheckCircle2 className="w-3 h-3" />
+                P {todayMorningMarkedAt ? `• ${todayMorningMarkedAt}` : ""}
+              </span>
+            ) : todayMorningStatus === "ABSENT" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-800 px-2.5 py-0.5 font-bold">
+                <XCircle className="w-3 h-3" />
+                A • Absent
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 text-slate-600 px-2.5 py-0.5 font-semibold">
+                <Clock className="w-3 h-3" />
+                Pending
+              </span>
+            )}
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs">
+            <Sunset className="w-3.5 h-3.5 text-orange-500" />
+            <span className="font-semibold text-slate-700">Evening:</span>
+            {todayEveningStatus === "PRESENT" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 font-bold">
+                <CheckCircle2 className="w-3 h-3" />
+                P {todayEveningMarkedAt ? `• ${todayEveningMarkedAt}` : ""}
+              </span>
+            ) : todayEveningStatus === "ABSENT" ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 text-rose-800 px-2.5 py-0.5 font-bold">
+                <XCircle className="w-3 h-3" />
+                A • Absent
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 rounded-full bg-slate-200 text-slate-600 px-2.5 py-0.5 font-semibold">
+                <Clock className="w-3 h-3" />
+                Pending
+              </span>
+            )}
+          </div>
         </div>
       </div>
 

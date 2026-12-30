@@ -465,3 +465,39 @@ test("Add Student supports assigning bus number and syncs to transport_roster", 
   assert.ok(apiSrc.includes('from("transport_roster")'));
   assert.ok(apiSrc.includes("bus_number: busNumber"));
 });
+
+test("Time-slot P/A auto-absent evaluation is wired for Bus Sheet, Register, and Student Dashboard", () => {
+  const schedSrc = fs.readFileSync(
+    path.resolve("src/lib/utils/barcode-schedule.ts"),
+    "utf8"
+  );
+  assert.ok(schedSrc.includes("evaluateSessionSlotClosedState"));
+
+  const busAttSrc = fs.readFileSync(
+    path.resolve("src/lib/data/bus-attendance.ts"),
+    "utf8"
+  );
+  assert.ok(busAttSrc.includes("evaluateSessionSlotClosedState"));
+  assert.ok(busAttSrc.includes("autoMarkMorningAbsent"));
+
+  const regEngineSrc = fs.readFileSync(
+    path.resolve("src/lib/attendance/register-engine.ts"),
+    "utf8"
+  );
+  assert.ok(regEngineSrc.includes("activeScanDates"));
+  assert.ok(regEngineSrc.includes("todaySlotClosed"));
+
+  const studentPortalSrc = fs.readFileSync(
+    path.resolve("src/lib/data/student-portal.ts"),
+    "utf8"
+  );
+  assert.ok(studentPortalSrc.includes("loadCampusScanDatesAndTodaySlot"));
+  assert.ok(studentPortalSrc.includes("todayMorningStatus"));
+
+  const studentDashSrc = fs.readFileSync(
+    path.resolve("src/app/student/dashboard/page.tsx"),
+    "utf8"
+  );
+  assert.ok(studentDashSrc.includes("todayMorningStatus"));
+  assert.ok(studentDashSrc.includes("todayEveningStatus"));
+});
