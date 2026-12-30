@@ -432,3 +432,13 @@ test("Transport roster loaders paginate beyond Supabase 1000-row cap", () => {
   assert.ok(busAttSrc.includes(".range(from, from + PAGE_SIZE - 1)"));
   assert.ok(barcodesSrc.includes(".range(from, from + PAGE_SIZE - 1)"));
 });
+
+test("PageTransition does not key or wrap App Router children in framer-motion", () => {
+  const pageTransitionSrc = fs.readFileSync(
+    path.resolve("src/components/layout/PageTransition.tsx"),
+    "utf8"
+  );
+  assert.ok(!pageTransitionSrc.includes("framer-motion"));
+  assert.ok(!pageTransitionSrc.includes("key={pathname}"));
+  assert.ok(pageTransitionSrc.includes("page-enter"));
+});

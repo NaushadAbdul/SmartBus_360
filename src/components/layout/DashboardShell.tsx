@@ -214,14 +214,14 @@ export function DashboardShell({
   );
 
   return (
-    <MotionConfig reducedMotion="user">
-      <div className="min-h-screen flex bg-transparent overflow-x-hidden">
-        {/* Desktop sidebar */}
-        <aside className="hidden lg:block w-64 shrink-0 border-r border-[#e5e2d9] no-print">
-          <div className="sticky top-0 h-screen">{sidebarContent}</div>
-        </aside>
+    <div className="min-h-screen flex bg-transparent overflow-x-hidden">
+      {/* Desktop sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 border-r border-[#e5e2d9] no-print">
+        <div className="sticky top-0 h-screen">{sidebarContent}</div>
+      </aside>
 
-        {/* Mobile slide-over with smooth spring animation */}
+      {/* Mobile slide-over with smooth spring animation */}
+      <MotionConfig reducedMotion="user">
         <AnimatePresence>
           {mobileOpen && (
             <div className="fixed inset-0 z-50 lg:hidden flex no-print">
@@ -245,8 +245,9 @@ export function DashboardShell({
             </div>
           )}
         </AnimatePresence>
+      </MotionConfig>
 
-        {/* Main area */}
+      {/* Main area */}
         <div className="flex-1 min-w-0 flex flex-col">
           <header className="sticky top-0 z-30 bg-[#faf9f6]/90 backdrop-blur-md border-b border-[#e5e2d9] px-4 sm:px-6 py-3 flex items-center justify-between gap-4 no-print">
             <div className="flex items-center gap-3 min-w-0">
@@ -290,6 +291,5 @@ export function DashboardShell({
           </main>
         </div>
       </div>
-    </MotionConfig>
   );
 }
