@@ -186,9 +186,169 @@ export function formatDistance(distanceKm: number): string {
   return `${distanceKm.toFixed(1)} km`;
 }
 
-export function getSignalAgeSeconds(updatedAt: string | null | undefined): number | null {
+export function getSignalAgeSeconds(
+  updatedAt: string | null | undefined,
+  nowMs = Date.now()
+): number | null {
   if (!updatedAt) return null;
-  const ms = Date.now() - new Date(updatedAt).getTime();
+  const ms = nowMs - new Date(updatedAt).getTime();
   if (Number.isNaN(ms)) return null;
   return Math.max(0, Math.floor(ms / 1000));
+}
+
+export interface BusSignalHealth {
+  tier: "LIVE" | "DEAD_ZONE" | "STALE" | "OFFLINE";
+  ageSeconds: number | null;
+  badgeText: string;
+  detailMessage: string;
+  checkpointName: string;
+  lastSeenTime: string | null;
+  expectedEtaMin: number | null;
+}
+
+export function findNearestCheckpointName(params: {
+  lat: number;
+  lng: number;
+  busNumber?: string | null;
+  busCode?: number | null;
+  routeName?: string | null;
+  stops?: { stop_name: string; stop_order: number; lat: number; lng: number }[];
+}): { checkpointName: string; nextStopName: string; nextStopEtaMin: number } {
+  const { lat, lng, busNumber, busCode, routeName, stops = [] } = params;
+  const sortedStops = [...stops].sort((a, b) => a.stop_order - b.stop_order);
+
+  // Check distance to Campus first
+  const campusKm = calculateDistanceKm(lat, lng, COLLEGE_CAMPUS.lat, COLLEGE_CAMPUS.lng);
+  let nearestName =
+    campusKm <= 1.2
+      ? "Amrita Sai College (Paritala)"
+      : getBusOriginForCode(parseBusCodeFromLabel(busNumber, busCode))?.label ||
+        (routeName ? routeName.replace(/^Bus\s+\d+\s*[—-]\s*/i, "") : "Route Corridor");
+  let nearestKm = campusKm <= 1.2 ? campusKm : Infinity;
+  let nearestStopIdx = -1;
+
+  sortedStops.forEach((s, i) => {
+    const d = calculateDistanceKm(lat, lng, s.lat, s.lng);
+    if (d < nearestKm) {
+      nearestKm = d;
+      nearestName = s.stop_name;
+      nearestStopIdx = i;
+    }
+  });
+
+  // Determine next checkpoint ahead toward campus
+  let nextStopName = "Amrita Sai College";
+  let nextStopKm = campusKm;
+  if (nearestStopIdx >= 0 && nearestStopIdx + 1 < sortedStops.length) {
+    const nextStop = sortedStops[nearestStopIdx + 1];
+    nextStopName = nextStop.stop_name;
+    nextStopKm = calculateDistanceKm(lat, lng, nextStop.lat, nextStop.lng);
+  }
+
+  return {
+    checkpointName: nearestName,
+    nextStopName,
+    nextStopEtaMin: estimateEtaMinutes(nextStopKm, null),
+  };
+}
+
+export function getBusSignalHealth(params: {
+  updatedAt?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  speedKmh?: number | null;
+  busNumber?: string | null;
+  busCode?: number | null;
+  routeName?: string | null;
+  stops?: { stop_name: string; stop_order: number; lat: number; lng: number }[];
+  nowMs?: number;
+}): BusSignalHealth {
+  const {
+    updatedAt,
+    lat,
+    lng,
+    speedKmh,
+    busNumber,
+    busCode,
+    routeName,
+    stops,
+    nowMs = Date.now(),
+  } = params;
+
+  const ageSeconds = getSignalAgeSeconds(updatedAt, nowMs);
+  if (ageSeconds === null || typeof lat !== "number" || typeof lng !== "number") {
+    return {
+      tier: "OFFLINE",
+      ageSeconds: null,
+      badgeText: "Waiting to Start",
+      detailMessage: "Driver has not started live GPS broadcast yet.",
+      checkpointName: "Route Origin",
+      lastSeenTime: null,
+      expectedEtaMin: null,
+    };
+  }
+
+  const lastSeenTime = new Date(updatedAt!).toLocaleTimeString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  });
+
+  const { checkpointName, nextStopName, nextStopEtaMin } = findNearestCheckpointName({
+    lat,
+    lng,
+    busNumber,
+    busCode,
+    routeName,
+    stops,
+  });
+
+  const etaMin =
+    speedKmh && speedKmh >= 8
+      ? Math.max(
+          1,
+          Math.round(
+            (calculateDistanceKm(lat, lng, COLLEGE_CAMPUS.lat, COLLEGE_CAMPUS.lng) /
+              Math.min(speedKmh, 70)) *
+              60
+          )
+        )
+      : nextStopEtaMin;
+
+  if (ageSeconds < 30) {
+    return {
+      tier: "LIVE",
+      ageSeconds,
+      badgeText: `Live (${ageSeconds}s ago)`,
+      detailMessage: `Live GPS streaming near ${checkpointName} • Updated ${lastSeenTime}`,
+      checkpointName,
+      lastSeenTime,
+      expectedEtaMin: etaMin,
+    };
+  }
+
+  if (ageSeconds <= 600) {
+    const mins = Math.max(1, Math.round(ageSeconds / 60));
+    return {
+      tier: "DEAD_ZONE",
+      ageSeconds,
+      badgeText: `Passing Dead Zone (${mins}m)`,
+      detailMessage: `Last seen near ${checkpointName} at ${lastSeenTime}. Expected ETA at ${nextStopName}: ${nextStopEtaMin} min.`,
+      checkpointName,
+      lastSeenTime,
+      expectedEtaMin: nextStopEtaMin,
+    };
+  }
+
+  const mins = Math.round(ageSeconds / 60);
+  return {
+    tier: "STALE",
+    ageSeconds,
+    badgeText: `Weak Signal (${mins}m ago)`,
+    detailMessage: `Last seen near ${checkpointName} at ${lastSeenTime}. Expected ETA at ${nextStopName}: ${nextStopEtaMin} min.`,
+    checkpointName,
+    lastSeenTime,
+    expectedEtaMin: nextStopEtaMin,
+  };
 }

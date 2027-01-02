@@ -1,7 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { GoogleBusMap } from "@/components/bus/GoogleBusMap";
+import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
+import {
+  enqueueOfflineGpsPoint,
+  getQueuedGpsPoints,
+  removeQueuedGpsPoints,
+} from "@/lib/bus/offline-gps-queue";
 import {
   buildCollegeDirectionsUrl,
   CAMPUS_BUS_CORRIDORS,
@@ -21,6 +26,7 @@ import {
   Navigation,
   Phone,
   Users,
+  WifiOff,
 } from "lucide-react";
 import type { BusLiveLocation, BusWithRelations } from "@/types/database";
 
@@ -76,6 +82,11 @@ export function DriverGpsBroadcasterClient({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [endingTrip, setEndingTrip] = useState(false);
+  const [isOnline, setIsOnline] = useState<boolean>(() =>
+    typeof navigator !== "undefined" ? navigator.onLine : true
+  );
+  const [queuedCount, setQueuedCount] = useState(0);
+  const flushingQueueRef = useRef(false);
 
   const watchIdRef = useRef<number | null>(null);
   const wakeLockRef = useRef<WakeLockSentinelLike | null>(null);
@@ -176,39 +187,133 @@ export function DriverGpsBroadcasterClient({
     setStartingGps(false);
   }, []);
 
+  const flushOfflineQueue = useCallback(async () => {
+    if (flushingQueueRef.current) return;
+    if (typeof navigator !== "undefined" && !navigator.onLine) return;
+
+    const queued = await getQueuedGpsPoints();
+    setQueuedCount(queued.length);
+    if (queued.length === 0) return;
+
+    flushingQueueRef.current = true;
+    try {
+      // Group queued points by bus_code cleanly
+      const byBus = new Map<number, typeof queued>();
+      for (const item of queued) {
+        const list = byBus.get(item.bus_code) ?? [];
+        list.push(item);
+        byBus.set(item.bus_code, list);
+      }
+
+      for (const [code, points] of byBus.entries()) {
+        const first = points[0];
+        const res = await fetch("/api/buses/location", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "BATCH_PING",
+            bus_code: code,
+            driver_phone: first.driver_phone || driverPhoneRef.current.trim() || null,
+            route_name: first.route_name || routeNameRef.current.trim() || null,
+            points: points.map((p) => ({
+              is_trip_start: p.is_trip_start,
+              lat: p.lat,
+              lng: p.lng,
+              speed_kmh: p.speed_kmh,
+              heading: p.heading,
+              accuracy_m: p.accuracy_m,
+              recorded_at: p.recorded_at,
+            })),
+          }),
+        });
+
+        if (res.ok) {
+          const json = (await res.json()) as {
+            bus_id?: string;
+            live_location?: BusLiveLocation;
+            flushed_count?: number;
+          };
+          const remaining = await removeQueuedGpsPoints(points.map((p) => p.id));
+          setQueuedCount(remaining);
+          setPingsSent((c) => c + (json.flushed_count ?? points.length));
+          if (json.live_location && json.bus_id) {
+            const liveLoc = json.live_location;
+            const returnedId = json.bus_id;
+            setBuses((prev) =>
+              prev.map((b) =>
+                b.id === returnedId
+                  ? {
+                      ...b,
+                      trip_status: "ON_ROUTE",
+                      live_location: liveLoc,
+                      recent_trail: [
+                        ...(b.recent_trail ?? []),
+                        ...points.map((pt) => ({
+                          lat: pt.lat,
+                          lng: pt.lng,
+                          recorded_at: pt.recorded_at,
+                        })),
+                      ],
+                    }
+                  : b
+              )
+            );
+          }
+        }
+      }
+    } catch {
+      // Remain queued until next online event or ping
+    } finally {
+      flushingQueueRef.current = false;
+    }
+  }, []);
+
+  useEffect(() => {
+    void getQueuedGpsPoints().then((items) => setQueuedCount(items.length));
+    const handleOnline = () => {
+      setIsOnline(true);
+      void flushOfflineQueue();
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+    };
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+  }, [flushOfflineQueue]);
+
   useEffect(() => {
     return () => {
       void stopBroadcastOnly();
     };
   }, [stopBroadcastOnly]);
 
-  const sendLocationPing = useCallback(async (pos: GeolocationPosition, isStart = false) => {
-    if (!broadcastActiveRef.current) return;
-    const activeGen = tripGenerationRef.current;
-    const now = Date.now();
-    if (!isStart && now - lastPingAtRef.current < 3500) return;
-    lastPingAtRef.current = now;
+  const sendLocationPing = useCallback(
+    async (pos: GeolocationPosition, isStart = false) => {
+      if (!broadcastActiveRef.current) return;
+      const activeGen = tripGenerationRef.current;
+      const now = Date.now();
+      if (!isStart && now - lastPingAtRef.current < 3500) return;
+      lastPingAtRef.current = now;
 
-    const speedKmh =
-      pos.coords.speed !== null && pos.coords.speed >= 0
-        ? Number((pos.coords.speed * 3.6).toFixed(1))
-        : 0;
-    const lat = Number(pos.coords.latitude.toFixed(6));
-    const lng = Number(pos.coords.longitude.toFixed(6));
+      const speedKmh =
+        pos.coords.speed !== null && pos.coords.speed >= 0
+          ? Number((pos.coords.speed * 3.6).toFixed(1))
+          : 0;
+      const lat = Number(pos.coords.latitude.toFixed(6));
+      const lng = Number(pos.coords.longitude.toFixed(6));
+      const recordedAt = new Date().toISOString();
+      const wasStart = isStart || !firstPingSentRef.current;
 
-    const controller = new AbortController();
-    pingAbortRef.current = controller;
-
-    try {
-      const res = await fetch("/api/buses/location", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
+      const queueCurrentPoint = async () => {
+        const count = await enqueueOfflineGpsPoint({
           bus_code: selectedBusCodeRef.current,
           driver_phone: driverPhoneRef.current.trim() || null,
           route_name: routeNameRef.current.trim() || null,
-          is_trip_start: isStart || !firstPingSentRef.current,
+          is_trip_start: wasStart,
           lat,
           lng,
           speed_kmh: speedKmh,
@@ -217,96 +322,155 @@ export function DriverGpsBroadcasterClient({
               ? pos.coords.heading
               : null,
           accuracy_m: pos.coords.accuracy ?? null,
-          trip_status: "ON_ROUTE",
-        }),
-      });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        bus_id?: string;
-        bus_number?: string;
-        error?: string;
-        live_location?: BusLiveLocation;
+          recorded_at: recordedAt,
+        });
+        firstPingSentRef.current = true;
+        setQueuedCount(count);
+        setStartingGps(false);
+        setError(null);
+        setLastCoords({
+          lat,
+          lng,
+          speedKmh,
+          accuracy: pos.coords.accuracy ?? null,
+          updatedAt: recordedAt,
+        });
       };
 
-      if (!broadcastActiveRef.current || tripGenerationRef.current !== activeGen) {
-        return;
-      }
-      if (!res.ok) {
-        setError(json.error || "Failed to send GPS update.");
-        setStartingGps(false);
+      if (typeof navigator !== "undefined" && !navigator.onLine) {
+        setIsOnline(false);
+        await queueCurrentPoint();
         return;
       }
 
-      const wasStart = isStart || !firstPingSentRef.current;
-      firstPingSentRef.current = true;
-      setStartingGps(false);
-      setError(null);
-      setPingsSent((c) => c + 1);
-      setLastCoords({
-        lat,
-        lng,
-        speedKmh,
-        accuracy: pos.coords.accuracy ?? null,
-        updatedAt: json.live_location?.updated_at ?? new Date().toISOString(),
-      });
+      const controller = new AbortController();
+      pingAbortRef.current = controller;
+      const timeoutId = window.setTimeout(() => controller.abort(), 7000);
 
-      if (json.live_location && json.bus_id) {
-        const liveLoc = json.live_location;
-        const returnedId = json.bus_id;
-        setBuses((prev) => {
-          const exists = prev.some((b) => b.id === returnedId);
-          if (!exists) {
-            return [
-              ...prev,
-              {
-                id: returnedId,
-                bus_number:
-                  json.bus_number || `BUS-${String(selectedBusCodeRef.current).padStart(2, "0")}`,
-                bus_code: selectedBusCodeRef.current,
-                route_name: routeNameRef.current,
-                vehicle_reg_no: null,
-                driver_name: null,
-                driver_phone: driverPhoneRef.current.trim() || null,
-                driver_profile_id: null,
-                capacity: 50,
-                start_lat: lat,
-                start_lng: lng,
-                trip_status: "ON_ROUTE",
-                is_active: true,
-                created_at: new Date().toISOString(),
-                updated_at: new Date().toISOString(),
-                stops: [],
-                live_location: liveLoc,
-                boarded_count: 0,
-              },
-            ];
-          }
-          return prev.map((b) =>
-            b.id === returnedId
-              ? {
-                  ...b,
-                  trip_status: "ON_ROUTE",
-                  driver_phone: driverPhoneRef.current.trim() || b.driver_phone,
-                  route_name: routeNameRef.current || b.route_name,
-                  start_lat: wasStart ? lat : b.start_lat,
-                  start_lng: wasStart ? lng : b.start_lng,
-                  live_location: liveLoc,
-                  boarded_count:
-                    wasStart && b.trip_status !== "ON_ROUTE" ? 0 : b.boarded_count,
-                }
-              : b
-          );
+      try {
+        const res = await fetch("/api/buses/location", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            bus_code: selectedBusCodeRef.current,
+            driver_phone: driverPhoneRef.current.trim() || null,
+            route_name: routeNameRef.current.trim() || null,
+            is_trip_start: wasStart,
+            lat,
+            lng,
+            speed_kmh: speedKmh,
+            heading:
+              pos.coords.heading !== null && !Number.isNaN(pos.coords.heading)
+                ? pos.coords.heading
+                : null,
+            accuracy_m: pos.coords.accuracy ?? null,
+            trip_status: "ON_ROUTE",
+          }),
         });
+        window.clearTimeout(timeoutId);
+
+        if (!broadcastActiveRef.current || tripGenerationRef.current !== activeGen) {
+          return;
+        }
+        if (res.status >= 500) {
+          await queueCurrentPoint();
+          return;
+        }
+
+        const json = (await res.json()) as {
+          ok?: boolean;
+          bus_id?: string;
+          bus_number?: string;
+          error?: string;
+          live_location?: BusLiveLocation;
+        };
+
+        if (!res.ok) {
+          setError(json.error || "Failed to send GPS update.");
+          setStartingGps(false);
+          return;
+        }
+
+        setIsOnline(true);
+        firstPingSentRef.current = true;
+        setStartingGps(false);
+        setError(null);
+        setPingsSent((c) => c + 1);
+        setLastCoords({
+          lat,
+          lng,
+          speedKmh,
+          accuracy: pos.coords.accuracy ?? null,
+          updatedAt: json.live_location?.updated_at ?? recordedAt,
+        });
+
+        // Flush any buffered offline dead-zone coordinates immediately on reconnect
+        void flushOfflineQueue();
+
+        if (json.live_location && json.bus_id) {
+          const liveLoc = json.live_location;
+          const returnedId = json.bus_id;
+          setBuses((prev) => {
+            const exists = prev.some((b) => b.id === returnedId);
+            if (!exists) {
+              return [
+                ...prev,
+                {
+                  id: returnedId,
+                  bus_number:
+                    json.bus_number || `BUS-${String(selectedBusCodeRef.current).padStart(2, "0")}`,
+                  bus_code: selectedBusCodeRef.current,
+                  route_name: routeNameRef.current,
+                  vehicle_reg_no: null,
+                  driver_name: null,
+                  driver_phone: driverPhoneRef.current.trim() || null,
+                  driver_profile_id: null,
+                  capacity: 50,
+                  start_lat: lat,
+                  start_lng: lng,
+                  trip_status: "ON_ROUTE",
+                  is_active: true,
+                  created_at: recordedAt,
+                  updated_at: recordedAt,
+                  stops: [],
+                  live_location: liveLoc,
+                  boarded_count: 0,
+                  recent_trail: [{ lat, lng, recorded_at: recordedAt }],
+                },
+              ];
+            }
+            return prev.map((b) =>
+              b.id === returnedId
+                ? {
+                    ...b,
+                    trip_status: "ON_ROUTE",
+                    driver_phone: driverPhoneRef.current.trim() || b.driver_phone,
+                    route_name: routeNameRef.current || b.route_name,
+                    start_lat: wasStart ? lat : b.start_lat,
+                    start_lng: wasStart ? lng : b.start_lng,
+                    live_location: liveLoc,
+                    recent_trail: [
+                      ...(wasStart ? [] : (b.recent_trail ?? [])),
+                      { lat, lng, recorded_at: recordedAt },
+                    ],
+                    boarded_count:
+                      wasStart && b.trip_status !== "ON_ROUTE" ? 0 : b.boarded_count,
+                  }
+                : b
+            );
+          });
+        }
+      } catch {
+        window.clearTimeout(timeoutId);
+        if (!broadcastActiveRef.current || tripGenerationRef.current !== activeGen) {
+          return;
+        }
+        await queueCurrentPoint();
       }
-    } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        return;
-      }
-      if (!broadcastActiveRef.current) return;
-      setError("Network error while sending GPS location.");
-      setStartingGps(false);
-    }
-  }, []);
+    },
+    [flushOfflineQueue]
+  );
 
   async function handleStartBroadcast() {
     const cleanPhone = driverPhone.trim();
@@ -571,6 +735,23 @@ export function DriverGpsBroadcasterClient({
             </button>
           )}
 
+          {(!isOnline || queuedCount > 0) && (
+            <div className="rounded-xl bg-amber-50 border border-amber-300 p-3.5 text-xs text-amber-900 flex items-start gap-2">
+              <WifiOff className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">
+                  {!isOnline
+                    ? "Offline / Dead Zone Mode Active"
+                    : "Reconnected — Syncing Route Trail"}
+                </p>
+                <p className="mt-0.5">
+                  {queuedCount} GPS point(s) safely queued offline in browser storage.
+                  Points flush automatically as soon as mobile data returns.
+                </p>
+              </div>
+            </div>
+          )}
+
           <div
             className={`rounded-xl border p-4 space-y-2 text-xs ${
               broadcasting
@@ -632,7 +813,7 @@ export function DriverGpsBroadcasterClient({
               Bus &rarr; College in Google Maps
             </a>
           </div>
-          <GoogleBusMap
+          <LeafletBusMap
             buses={buses}
             selectedBusId={activeBus?.id}
             previewOrigin={previewOrigin}

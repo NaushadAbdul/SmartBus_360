@@ -191,3 +191,25 @@ export const busLocationPingSchema = z.object({
   trip_status: z.enum(["IDLE", "ON_ROUTE", "REACHED", "MAINTENANCE"]).optional(),
   source: z.enum(["DRIVER_GPS", "HARDWARE_GPS", "ADMIN_SIM"]).optional().default("DRIVER_GPS"),
 });
+
+export const busLocationBatchSchema = z.object({
+  action: z.literal("BATCH_PING"),
+  bus_id: z.string().uuid().optional(),
+  bus_code: z.coerce.number().int().min(1).max(33).optional(),
+  driver_phone: z.string().trim().max(25).optional().nullable(),
+  route_name: z.string().trim().max(160).optional().nullable(),
+  points: z
+    .array(
+      z.object({
+        is_trip_start: z.boolean().optional().default(false),
+        lat: z.coerce.number().min(-90).max(90),
+        lng: z.coerce.number().min(-180).max(180),
+        speed_kmh: z.coerce.number().min(0).max(200).optional().default(0),
+        heading: z.coerce.number().min(0).max(360).optional().nullable(),
+        accuracy_m: z.coerce.number().min(0).max(10000).optional().nullable(),
+        recorded_at: z.string().min(10).max(60),
+      })
+    )
+    .min(1)
+    .max(250),
+});

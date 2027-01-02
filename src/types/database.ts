@@ -222,8 +222,15 @@ export interface Bus {
   updated_at: string;
 }
 
+export interface BusTrailPoint {
+  lat: number;
+  lng: number;
+  recorded_at: string;
+}
+
 export interface BusWithRelations extends Bus {
   stops: BusStop[];
   live_location: BusLiveLocation | null;
   boarded_count: number;
+  recent_trail?: BusTrailPoint[];
 }

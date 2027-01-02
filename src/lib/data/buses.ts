@@ -4,7 +4,13 @@ import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { isSupabaseAdminConfigured } from "@/lib/supabase/config";
 import { getISTDateString, getISTMidnightUtcIso } from "@/lib/utils/ist-date";
 import { getBusRouteForCode, parseBusCodeFromLabel } from "@/lib/utils/geo";
-import type { Bus, BusLiveLocation, BusStop, BusWithRelations } from "@/types/database";
+import type {
+  Bus,
+  BusLiveLocation,
+  BusStop,
+  BusTrailPoint,
+  BusWithRelations,
+} from "@/types/database";
 
 export function generateBusDeviceKey(): string {
   return `BUSKEY-${crypto.randomBytes(12).toString("hex").toUpperCase()}`;
@@ -42,18 +48,29 @@ export async function getBusFleet(options?: {
   const todayMidnightUtcIso = getISTMidnightUtcIso(todayIST);
   const todayMidnightMs = new Date(todayMidnightUtcIso).getTime();
 
-  const [busRes, { data: stopRows }, { data: locRows }, primaryAttendanceRes] =
-    await Promise.all([
-      busQuery,
-      admin.from("bus_stops").select("*").order("stop_order", { ascending: true }),
-      admin.from("bus_live_locations").select("*"),
-      admin
-        .from("attendance")
-        .select("bus_id, student_id, marked_at, bus_boarded_at")
-        .eq("attendance_date", todayIST)
-        .eq("status", "PRESENT")
-        .not("bus_id", "is", null),
-    ]);
+  const [
+    busRes,
+    { data: stopRows },
+    { data: locRows },
+    { data: trailRows },
+    primaryAttendanceRes,
+  ] = await Promise.all([
+    busQuery,
+    admin.from("bus_stops").select("*").order("stop_order", { ascending: true }),
+    admin.from("bus_live_locations").select("*"),
+    admin
+      .from("bus_location_history")
+      .select("bus_id, lat, lng, recorded_at")
+      .gte("recorded_at", todayMidnightUtcIso)
+      .order("recorded_at", { ascending: true })
+      .range(0, 1999),
+    admin
+      .from("attendance")
+      .select("bus_id, student_id, marked_at, bus_boarded_at")
+      .eq("attendance_date", todayIST)
+      .eq("status", "PRESENT")
+      .not("bus_id", "is", null),
+  ]);
 
   let attendanceRes = primaryAttendanceRes;
   if (
@@ -180,6 +197,24 @@ export async function getBusFleet(options?: {
     }
   }
 
+  const trailByBus = new Map<string, BusTrailPoint[]>();
+  for (const row of (trailRows ?? []) as {
+    bus_id: string;
+    lat: number;
+    lng: number;
+    recorded_at: string;
+  }[]) {
+    if (!activeTripStartMsByBus.has(row.bus_id)) continue;
+    const tripStartMs = activeTripStartMsByBus.get(row.bus_id) ?? null;
+    if (tripStartMs !== null) {
+      const recMs = new Date(row.recorded_at).getTime();
+      if (!Number.isNaN(recMs) && recMs < tripStartMs - 5000) continue;
+    }
+    const arr = trailByBus.get(row.bus_id) ?? [];
+    arr.push({ lat: row.lat, lng: row.lng, recorded_at: row.recorded_at });
+    trailByBus.set(row.bus_id, arr);
+  }
+
   const merged: BusWithRelations[] = typedBuses.map((b) => {
     const wasStale = staleSet.has(b.id);
     const effectiveStatus = wasStale ? "IDLE" : b.trip_status;
@@ -196,6 +231,8 @@ export async function getBusFleet(options?: {
       live_location: effectiveStatus === "ON_ROUTE" ? (locByBus.get(b.id) ?? null) : null,
       boarded_count:
         effectiveStatus === "ON_ROUTE" ? (boardedSets.get(b.id)?.size ?? 0) : 0,
+      recent_trail:
+        effectiveStatus === "ON_ROUTE" ? (trailByBus.get(b.id) ?? []) : [],
     };
   });
 

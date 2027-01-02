@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
-import { GoogleBusMap } from "@/components/bus/GoogleBusMap";
+import { LeafletBusMap } from "@/components/bus/LeafletBusMap";
 import {
   buildCollegeDirectionsUrl,
   calculateDistanceKm,
@@ -11,7 +11,7 @@ import {
   estimateEtaMinutes,
   formatDistance,
   getBusOriginForCode,
-  getSignalAgeSeconds,
+  getBusSignalHealth,
   parseBusCodeFromLabel,
   parseBusCodeFromRouteLabel,
 } from "@/lib/utils/geo";
@@ -385,12 +385,20 @@ export function StudentBusTrackerClient({
     }
   }, [selectedBus, selectedStopId, withinProximity]);
 
-  const signalAgeSec = useMemo(() => {
+  const signalHealth = useMemo(() => {
     void nowTick;
-    return getSignalAgeSeconds(selectedBus?.live_location?.updated_at);
-  }, [nowTick, selectedBus?.live_location?.updated_at]);
-
-  const signalFresh = signalAgeSec !== null && signalAgeSec <= 35;
+    return getBusSignalHealth({
+      updatedAt: selectedBus?.live_location?.updated_at,
+      lat: selectedBus?.live_location?.lat,
+      lng: selectedBus?.live_location?.lng,
+      speedKmh: selectedBus?.live_location?.speed_kmh,
+      busNumber: selectedBus?.bus_number,
+      busCode: selectedBus?.bus_code,
+      routeName: selectedBus?.route_name,
+      stops: selectedBus?.stops,
+      nowMs: nowTick,
+    });
+  }, [nowTick, selectedBus]);
 
   if (!schemaReady) {
     return (
@@ -584,7 +592,7 @@ export function StudentBusTrackerClient({
               )}
             </div>
 
-            <GoogleBusMap
+            <LeafletBusMap
               buses={filteredBuses}
               selectedBusId={selectedBus?.id}
               studentLocation={studentLocation}
@@ -595,6 +603,19 @@ export function StudentBusTrackerClient({
                 setShowAllBuses(false);
               }}
             />
+
+            {selectedBus?.trip_status === "ON_ROUTE" &&
+              (signalHealth.tier === "DEAD_ZONE" || signalHealth.tier === "STALE") && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 flex items-start gap-2.5">
+                  <span className="mt-0.5 inline-block h-2.5 w-2.5 rounded-full bg-amber-500 shrink-0" />
+                  <div>
+                    <p className="font-bold text-amber-900">
+                      {signalHealth.badgeText} — Bus GPS temporarily paused in weak signal
+                    </p>
+                    <p className="mt-0.5 text-amber-800">{signalHealth.detailMessage}</p>
+                  </div>
+                </div>
+              )}
 
             {selectedBus && (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-xs">
@@ -633,12 +654,17 @@ export function StudentBusTrackerClient({
                     <Radio className="w-3.5 h-3.5 text-teal-600" />
                     GPS Signal
                   </p>
-                  <p className="font-display font-bold text-sm text-slate-900 mt-1">
-                    {signalAgeSec === null
-                      ? "Waiting to Start"
-                      : signalFresh
-                        ? `Live (${signalAgeSec}s ago)`
-                        : `Last: ${Math.round(signalAgeSec / 60)}m ago`}
+                  <p className="font-display font-bold text-sm text-slate-900 mt-1 flex items-center gap-1.5">
+                    <span
+                      className={`inline-block w-2 h-2 rounded-full shrink-0 ${
+                        signalHealth.tier === "LIVE"
+                          ? "bg-emerald-500"
+                          : signalHealth.tier === "DEAD_ZONE"
+                            ? "bg-amber-500"
+                            : "bg-slate-400"
+                      }`}
+                    />
+                    <span className="truncate">{signalHealth.badgeText}</span>
                   </p>
                 </div>
 

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { requireApiRole } from "@/lib/auth/session";
 import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 import { generateBusDeviceKey } from "@/lib/data/buses";
-import { busLocationPingSchema } from "@/lib/validators/schemas";
+import { busLocationBatchSchema, busLocationPingSchema } from "@/lib/validators/schemas";
 import { getBusRouteForCode } from "@/lib/utils/geo";
 import { checkRateLimitAsync } from "@/lib/utils/rate-limit";
 import { tracedApiHandler } from "@/lib/observability/telemetry";
@@ -161,6 +161,116 @@ export async function POST(request: Request) {
         bus_id: busRow.id,
         trip_status: stopParsed.data.trip_status,
         boarded_count: 0,
+      });
+    }
+
+    // Batch Store-and-Forward flush after offline dead zone reconnect
+    if (body && body.action === "BATCH_PING") {
+      const batchParsed = busLocationBatchSchema.safeParse(body);
+      if (!batchParsed.success) {
+        return NextResponse.json(
+          { error: "Invalid GPS batch payload", issues: batchParsed.error.flatten().fieldErrors },
+          { status: 400 }
+        );
+      }
+
+      const b = batchParsed.data;
+      const busRow = await resolveOrProvisionBusByCode(admin, b.bus_id, b.bus_code, {
+        driver_phone: b.driver_phone,
+        route_name: b.route_name,
+      });
+
+      if (!busRow || !busRow.is_active) {
+        return NextResponse.json({ error: "Bus not found or inactive." }, { status: 404 });
+      }
+
+      const canBroadcast =
+        auth.profile.role === "ADMIN" ||
+        auth.profile.role === "DRIVER" ||
+        Boolean(auth.profile.staff_permissions?.can_broadcast_bus) ||
+        busRow.driver_profile_id === auth.profile.id;
+
+      if (!canBroadcast) {
+        return NextResponse.json(
+          { error: "Missing permission to broadcast live GPS for this bus." },
+          { status: 403 }
+        );
+      }
+
+      const sortedPoints = [...b.points].sort((x, y) =>
+        x.recorded_at.localeCompare(y.recorded_at)
+      );
+      const firstPt = sortedPoints[0];
+      const latestPt = sortedPoints[sortedPoints.length - 1];
+      const nowIso = new Date().toISOString();
+
+      const busPatch: Record<string, unknown> = { trip_status: "ON_ROUTE" };
+      if (b.driver_phone) busPatch.driver_phone = b.driver_phone;
+      if (b.route_name) busPatch.route_name = b.route_name;
+      if (
+        firstPt.is_trip_start ||
+        busRow.trip_status !== "ON_ROUTE" ||
+        !busRow.trip_started_at
+      ) {
+        busPatch.start_lat = firstPt.lat;
+        busPatch.start_lng = firstPt.lng;
+        busPatch.trip_started_at = firstPt.recorded_at || nowIso;
+      }
+
+      const historyRows = sortedPoints.map((pt) => ({
+        bus_id: busRow.id,
+        lat: pt.lat,
+        lng: pt.lng,
+        speed_kmh: pt.speed_kmh,
+        heading: pt.heading ?? null,
+        source: "DRIVER_GPS" as const,
+        recorded_at: pt.recorded_at,
+      }));
+
+      const [{ data: liveLoc, error: upsertErr }, busRes] = await Promise.all([
+        admin
+          .from("bus_live_locations")
+          .upsert(
+            {
+              bus_id: busRow.id,
+              lat: latestPt.lat,
+              lng: latestPt.lng,
+              speed_kmh: latestPt.speed_kmh,
+              heading: latestPt.heading ?? null,
+              accuracy_m: latestPt.accuracy_m ?? null,
+              source: "DRIVER_GPS",
+              updated_by: auth.profile.id,
+              updated_at: latestPt.recorded_at || nowIso,
+            },
+            { onConflict: "bus_id" }
+          )
+          .select("*")
+          .single(),
+        admin.from("buses").update(busPatch).eq("id", busRow.id),
+        admin.from("bus_location_history").insert(historyRows),
+      ]);
+
+      if (
+        busRes.error &&
+        /column .* does not exist/i.test(busRes.error.message || "") &&
+        "trip_started_at" in busPatch
+      ) {
+        const legacyPatch = { ...busPatch };
+        delete legacyPatch.trip_started_at;
+        await admin.from("buses").update(legacyPatch).eq("id", busRow.id);
+      }
+
+      if (upsertErr) {
+        return NextResponse.json({ error: upsertErr.message }, { status: 500 });
+      }
+
+      return NextResponse.json({
+        ok: true,
+        bus_id: busRow.id,
+        bus_number: busRow.bus_number,
+        flushed_count: sortedPoints.length,
+        trip_status: "ON_ROUTE",
+        live_location: liveLoc,
       });
     }
 

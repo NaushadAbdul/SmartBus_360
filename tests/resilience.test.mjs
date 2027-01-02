@@ -407,17 +407,48 @@ test("Admin Dashboard shows Bus-wise Attendance and Admin panel removes barcode 
   assert.ok(!adminDashClientSrc.includes("/admin/scan-attendance"));
 });
 
-test("GoogleBusMap replaces Leaflet and OpenStreetMap across all bus views", () => {
-  assert.ok(!fs.existsSync(path.resolve("src/components/bus/LeafletBusMap.tsx")));
-  assert.ok(fs.existsSync(path.resolve("src/components/bus/GoogleBusMap.tsx")));
-  const googleMapSrc = fs.readFileSync(
-    path.resolve("src/components/bus/GoogleBusMap.tsx"),
+test("OpenStreetMap LeafletBusMap, offline store-and-forward GPS, and dead-zone UI are wired", () => {
+  assert.ok(!fs.existsSync(path.resolve("src/components/bus/GoogleBusMap.tsx")));
+  assert.ok(fs.existsSync(path.resolve("src/components/bus/LeafletBusMap.tsx")));
+  const leafletSrc = fs.readFileSync(
+    path.resolve("src/components/bus/LeafletBusMap.tsx"),
     "utf8"
   );
-  assert.ok(googleMapSrc.includes("maps.google.com/maps"));
-  assert.ok(googleMapSrc.includes("maps.googleapis.com/maps/api/js"));
-  assert.ok(googleMapSrc.includes("Bathinapadu, Paritala, Andhra Pradesh 521180"));
-  assert.ok(!googleMapSrc.includes("openstreetmap"));
+  assert.ok(leafletSrc.includes("tile.openstreetmap.org"));
+  assert.ok(leafletSrc.includes("getBusSignalHealth"));
+  assert.ok(leafletSrc.includes("recent_trail"));
+
+  const queueSrc = fs.readFileSync(
+    path.resolve("src/lib/bus/offline-gps-queue.ts"),
+    "utf8"
+  );
+  assert.ok(queueSrc.includes("indexedDB"));
+  assert.ok(queueSrc.includes("enqueueOfflineGpsPoint"));
+
+  const locApiSrc = fs.readFileSync(
+    path.resolve("src/app/api/buses/location/route.ts"),
+    "utf8"
+  );
+  assert.ok(locApiSrc.includes("BATCH_PING"));
+
+  const driverSrc = fs.readFileSync(
+    path.resolve("src/components/bus/DriverGpsBroadcasterClient.tsx"),
+    "utf8"
+  );
+  assert.ok(driverSrc.includes("flushOfflineQueue"));
+  assert.ok(driverSrc.includes('addEventListener("online"'));
+
+  const geoSrc = fs.readFileSync(
+    path.resolve("src/lib/utils/geo.ts"),
+    "utf8"
+  );
+  assert.ok(geoSrc.includes("Passing Dead Zone"));
+
+  const studentTrackerSrc = fs.readFileSync(
+    path.resolve("src/components/bus/StudentBusTrackerClient.tsx"),
+    "utf8"
+  );
+  assert.ok(studentTrackerSrc.includes("getBusSignalHealth"));
 });
 
 test("Transport roster loaders paginate beyond Supabase 1000-row cap", () => {
