@@ -538,4 +538,12 @@ test("Time-slot P/A auto-absent evaluation is wired for Bus Sheet, Register, and
   );
   assert.ok(!adminLayoutSrc.includes("/admin/attendance/register"));
   assert.ok(!adminLayoutSrc.includes("Attendance Register"));
+
+  const studentLayoutSrc = fs.readFileSync(
+    path.resolve("src/app/student/layout.tsx"),
+    "utf8"
+  );
+  assert.ok(!studentLayoutSrc.includes("/student/attendance/register"));
+  assert.ok(!studentLayoutSrc.includes("/student/reports"));
+  assert.ok(!studentLayoutSrc.includes("Attendance Register"));
 });

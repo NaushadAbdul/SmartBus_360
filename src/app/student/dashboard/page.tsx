@@ -9,7 +9,6 @@ import { lookupStaticTransportStudentByEmail } from "@/lib/auth/transport-roster
 import {
   User,
   QrCode,
-  Table2,
   CheckCircle2,
   XCircle,
   Percent,
@@ -127,17 +126,10 @@ export default async function StudentDashboardPage() {
             </p>
             <div className="pt-2 flex flex-wrap gap-2">
               <Link
-                href="/student/attendance/register"
+                href="/student/my-barcode"
                 className="btn-terracotta group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold"
               >
-                <Table2 className="w-3.5 h-3.5 text-white transition-transform duration-200 group-hover:scale-110" />
-                <span>Open Attendance Register</span>
-              </Link>
-              <Link
-                href="/student/my-barcode"
-                className="btn-ivory group inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
-              >
-                <QrCode className="w-3.5 h-3.5 text-[#173f35] transition-transform duration-200 group-hover:scale-110" />
+                <QrCode className="w-3.5 h-3.5 text-white transition-transform duration-200 group-hover:scale-110" />
                 <span>Download ID Card</span>
               </Link>
             </div>
@@ -307,10 +299,10 @@ export default async function StudentDashboardPage() {
             Monthly Attendance Summary ({register.calendarYear})
           </h2>
           <Link
-            href="/student/attendance/register"
+            href="/student/attendance"
             className="text-xs font-semibold text-teal-700 hover:underline"
           >
-            View 12×31 Register
+            Attendance History
           </Link>
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">

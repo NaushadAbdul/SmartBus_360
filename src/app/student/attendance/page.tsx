@@ -1,8 +1,7 @@
-import Link from "next/link";
 import { requireRole } from "@/lib/auth/session";
 import { getStudentPortalContext } from "@/lib/data/student-portal";
 import { formatISTDateTime } from "@/lib/utils/ist-date";
-import { CheckCircle2, XCircle, Table2 } from "lucide-react";
+import { CheckCircle2, XCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -33,13 +32,6 @@ export default async function StudentAttendancePage() {
             <strong className="text-[#13294b]">{register.annualPercentage}%</strong>
           </p>
         </div>
-        <Link
-          href="/student/attendance/register"
-          className="inline-flex items-center gap-2 rounded-xl bg-[#13294b] hover:bg-[#1e3a5f] text-white font-semibold text-sm px-4 py-2.5"
-        >
-          <Table2 className="w-4 h-4 text-teal-300" />
-          Open Digital Register
-        </Link>
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
